@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import {
   BarChart3,
   Bell,
+  Bot,
   LayoutGrid,
   LogIn,
   LogOut,
@@ -12,7 +13,6 @@ import {
   ShoppingBag,
   SlidersHorizontal,
   Sun,
-  Terminal,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useStore } from '../context/StoreContext';
@@ -26,6 +26,7 @@ const WORKSPACE_TABS = [
   { id: 'insights', label: 'Insights', icon: BarChart3 },
   { id: 'discounts', label: 'Discounts', icon: Percent },
   { id: 'settings', label: 'Settings', icon: SlidersHorizontal },
+  { id: 'assistant', label: 'AI Assistant', icon: Bot },
 ];
 
 export default function Navbar() {
@@ -38,9 +39,6 @@ export default function Navbar() {
     user,
     mode,
     logout,
-    showLogsPanel,
-    setShowLogsPanel,
-    storeData,
     unreadAlertsCount,
     unreadChatsCount,
   } = useStore();
@@ -150,27 +148,6 @@ export default function Navbar() {
         <div className="tact">
           {route === 'workspace' && (
             <>
-              <button
-                type="button"
-                onClick={() => setShowLogsPanel((prev) => !prev)}
-                aria-expanded={showLogsPanel}
-                className={`btn sm ${showLogsPanel ? 'p' : ''}`}
-                title="Toggle AI execution logs"
-              >
-                <Terminal className="i" style={{ width: 15, height: 15 }} aria-hidden="true" />
-                <span className="hidden sm:inline">Show Logs</span>
-                <span
-                  className="bd info"
-                  style={
-                    showLogsPanel
-                      ? { background: 'rgba(255,255,255,.22)', color: '#fff', padding: '1px 7px' }
-                      : { padding: '1px 7px' }
-                  }
-                >
-                  {storeData.agentLogs.length}
-                </span>
-              </button>
-
               <button
                 type="button"
                 className="ib"

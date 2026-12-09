@@ -1,19 +1,6 @@
 import { useState } from 'react';
-import { Terminal } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { updateOrderStatus } from '../services/orderService';
-
-const WORKFLOW_STEPS = [
-  'Understand request',
-  'Search catalogue',
-  'Check inventory',
-  'Verify price',
-  'Check discount',
-  'Check delivery',
-  'Get confirmation',
-  'Create order',
-  'Notify seller',
-];
 
 function statusBadge(status) {
   switch (status) {
@@ -33,7 +20,7 @@ function statusBadge(status) {
 }
 
 export default function OrdersPage() {
-  const { storeData, updateStore, setShowLogsPanel, showToast } = useStore();
+  const { storeData, updateStore, openConversation, showToast } = useStore();
   const [statusFilter, setStatusFilter] = useState('all');
 
   const filtered = storeData.orders.filter((o) =>
@@ -89,14 +76,28 @@ export default function OrdersPage() {
     showToast(`#${orderId} → ${nextStatus}`);
   };
 
+  const openOrderConversation = (order) => {
+    const conversation =
+      storeData.conversations.find((item) => item.id === order.sourceConversationId) ||
+      storeData.conversations.find(
+        (item) =>
+          order.customerContact &&
+          item.customerHandle?.toLowerCase() === order.customerContact.toLowerCase()
+      ) ||
+      storeData.conversations.find(
+        (item) => item.customerName?.toLowerCase() === order.customerName?.toLowerCase()
+      );
+
+    if (!conversation) {
+      showToast('No customer conversation is linked to this order.');
+      return;
+    }
+
+    openConversation(conversation.id);
+  };
+
   return (
     <div>
-      <div className="wf" aria-label="Autonomous 9-step agent workflow">
-        {WORKFLOW_STEPS.map((step) => (
-          <span key={step}>{step}</span>
-        ))}
-      </div>
-
       <div className="tb">
         <select
           className="ws-select"
@@ -112,10 +113,6 @@ export default function OrdersPage() {
           <option value="Cancelled">Cancelled</option>
         </select>
         <span className="sp" />
-        <button type="button" className="btn p" onClick={() => setShowLogsPanel(true)}>
-          <Terminal className="i" aria-hidden="true" />
-          Show AI Logs
-        </button>
       </div>
 
       <div className="card tw">
@@ -146,7 +143,14 @@ export default function OrdersPage() {
                     <small style={{ color: 'var(--mute)' }}>{order.city || 'India'}</small>
                   </td>
                   <td>
-                    <b>{order.customerName}</b>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => openOrderConversation(order)}
+                      aria-label={`Open ${order.customerName}'s deal chat`}
+                    >
+                      {order.customerName}
+                    </button>
                     <br />
                     <small style={{ color: 'var(--mute)' }}>{order.customerContact}</small>
                   </td>

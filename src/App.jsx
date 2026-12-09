@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { StoreProvider, useStore } from './context/StoreContext';
 import Navbar from './components/Navbar';
-import ShowLogsPanel from './components/ShowLogsPanel';
 import './styles/workspace.css';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -15,6 +14,7 @@ const OrdersPage = lazy(() => import('./pages/OrdersPage'));
 const InsightsPage = lazy(() => import('./pages/InsightsPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const DiscountsPage = lazy(() => import('./pages/DiscountsPage'));
+const AssistantPage = lazy(() => import('./pages/AssistantPage'));
 
 function PageLoading({ label = 'Loading workspace' }) {
   return (
@@ -34,6 +34,7 @@ const VIEW_META = {
   insights: ['Insights', 'Calculated from your real activity'],
   discounts: ['Discounts', 'Seller-managed offers available to the AI'],
   settings: ['Settings', 'Business rules and AI behaviour'],
+  assistant: ['AI Assistant', 'Ask Gemini about your store and inspect agent activity'],
 };
 
 function AppShell() {
@@ -47,14 +48,9 @@ function AppShell() {
     toast,
   } = useStore();
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [animateReveal, setAnimateReveal] = useState(false);
-
   useEffect(() => {
     if (route === 'workspace') {
-      setAnimateReveal(true);
-      const timer = setTimeout(() => setAnimateReveal(false), 900);
       window.scrollTo(0, 0);
-      return () => clearTimeout(timer);
     }
     return undefined;
   }, [activeTab, route]);
@@ -85,6 +81,8 @@ function AppShell() {
         return <SettingsPage />;
       case 'discounts':
         return <DiscountsPage />;
+      case 'assistant':
+        return <AssistantPage />;
       case 'overview':
       default:
         return <OverviewPage />;
@@ -124,7 +122,7 @@ function AppShell() {
             </div>
           </div>
 
-          <div className={`view ${animateReveal ? 'rp' : ''}`} tabIndex={-1}>
+          <div className="view" tabIndex={-1}>
             <Suspense fallback={<PageLoading />}>{renderWorkspacePage()}</Suspense>
           </div>
 
@@ -146,8 +144,6 @@ function AppShell() {
           </p>
         </main>
       )}
-
-      <ShowLogsPanel />
 
       {resetModalOpen && (
         <div

@@ -56,9 +56,10 @@ export default function InboxPage() {
   const {
     storeData,
     updateStore,
+    mode,
+    user,
     selectedConversationId,
     setSelectedConversationId,
-    setShowLogsPanel,
     isAgentThinking,
     setIsAgentThinking,
     setLiveAgentStep,
@@ -259,9 +260,12 @@ export default function InboxPage() {
     setLiveAgentStep(`Processing "${text.slice(0, 60)}"…`);
 
     try {
+      const authToken = mode === 'seller' && user ? await user.getIdToken() : '';
+
       const result = await runSellerAgentTurn({
         conversation: updatedConvSnapshot,
         storeState: storeData,
+        authToken,
         onStep: (step) => setLiveAgentStep(step),
       });
 
@@ -510,11 +514,11 @@ export default function InboxPage() {
                 <button
                   type="button"
                   className="btn sm"
-                  onClick={() => setShowLogsPanel(true)}
-                  title="Inspect AI tool logs"
+                  onClick={() => setActiveTab('assistant')}
+                  title="Open Gemini chat and AI activity"
                 >
                   <Terminal style={{ width: 14, height: 14 }} aria-hidden="true" />
-                  Logs
+                  AI Assistant
                 </button>
               </div>
 

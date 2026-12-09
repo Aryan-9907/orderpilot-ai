@@ -57,7 +57,7 @@ function formatDateShort(isoStr) {
 }
 
 export default function OverviewPage() {
-  const { storeData, setActiveTab, openConversation, setShowLogsPanel } = useStore();
+  const { storeData, setActiveTab, openConversation } = useStore();
   const { orders, products, conversations, agentLogs, settings } = storeData;
   const insights = computeBusinessInsights(storeData);
 
@@ -436,8 +436,8 @@ export default function OverviewPage() {
           <h2>
             <Bot className="i" aria-hidden="true" />
             AI agent activity
-            <button type="button" className="link-btn" onClick={() => setShowLogsPanel(true)}>
-              Show Logs
+            <button type="button" className="link-btn" onClick={() => setActiveTab('assistant')}>
+              AI Assistant
             </button>
           </h2>
           {agentLogs.length === 0 ? (

@@ -350,6 +350,11 @@ export function executeAgentTool(toolName, rawArgs = {}, workingState, context =
         productName: res.product.name,
         category: res.product.category,
         imageUrl: res.product.imageUrl,
+        availableVariants: (res.availableVariants || []).map((variant) => ({
+          color: variant.color,
+          size: normalizeSize(variant.size),
+          stock: variant.stock,
+        })),
         inStockSummary: res.inStockSummary,
         message: res.message,
       };

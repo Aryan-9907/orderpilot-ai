@@ -4,6 +4,7 @@ import {
   buildAgentSystemInstruction,
   executeAgentTool,
 } from '../../src/services/agentTools.js';
+import { authenticateGeminiRequest } from './_shared/auth.mjs';
 
 const MODEL_NAME = 'gemini-3.8-flash';
 const MAX_TOOL_ROUNDS = 8;
@@ -50,17 +51,34 @@ export async function handler(event) {
     });
   }
 
+  const bodyText = event.body || '';
+  if (Buffer.byteLength(bodyText, 'utf8') > 256_000) {
+    return jsonResponse(413, { error: 'Request is too large.' });
+  }
+
   let body;
   try {
-    body = JSON.parse(event.body || '{}');
+    body = JSON.parse(bodyText || '{}');
   } catch {
     return jsonResponse(400, { error: 'Invalid JSON request body.' });
   }
 
-  const { conversation = {}, storeState = {} } = body;
-  const messages = Array.isArray(conversation.messages) ? conversation.messages : [];
+  const { storeState = {} } = body;
+  const suppliedConversation = body.conversation || {};
+  const messages = Array.isArray(suppliedConversation.messages)
+    ? suppliedConversation.messages.slice(-20).map((message) => ({
+        ...message,
+        text: String(message?.text || '').slice(0, 2000),
+      }))
+    : [];
   if (messages.length === 0) {
     return jsonResponse(400, { error: 'Conversation messages are required.' });
+  }
+  const conversation = { ...suppliedConversation, messages };
+
+  const authentication = await authenticateGeminiRequest(event);
+  if (!authentication.ok) {
+    return jsonResponse(authentication.statusCode, { error: authentication.error });
   }
 
   const workingState = {

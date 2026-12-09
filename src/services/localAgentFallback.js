@@ -48,8 +48,10 @@ function detectProductInText(products = [], text = '') {
 }
 
 function detectSize(text = '') {
-  const m = text.match(/\b(extra\s+large|x-large|xl|large|medium|med|small|s|m|l)\b/i);
-  return m ? normalizeSize(m[1]) : '';
+  const m = text.match(
+    /\bsize\s+(xs|xxxl|xxl|3xl|2xl|xl|s|m|l)\b|\b(extra\s+large|x-large|xxxl|xxl|3xl|2xl|xl|small|medium|med|large|xs)\b/i
+  );
+  return m ? normalizeSize(m[1] || m[2]) : '';
 }
 
 function detectColor(product, text = '') {
@@ -65,19 +67,31 @@ function detectCity(settings, text = '') {
 }
 
 function detectQuantity(text = '') {
+  const wordQuantities = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+  };
   const unitMatch = text.match(
-    /\b(\d{1,3})\s*(?:pcs|pieces|units|hoodies|hoodie|tees|tee|t-shirts|t-shirt|shirts|shirt|trousers|jackets|jacket)\b/i
+    /\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:pcs|pieces|units|hoodies|hoodie|tees|tee|t-shirts|t-shirt|shirts|shirt|trousers|jackets|jacket)\b/i
   );
   if (unitMatch) {
-    const n = Number(unitMatch[1]);
+    const n = wordQuantities[unitMatch[1].toLowerCase()] || Number(unitMatch[1]);
     if (n >= 1 && n <= 200) return n;
   }
 
   const intentMatch = text.match(
-    /\b(?:qty|quantity|want|buy|need|order)\s+(\d{1,2})\b(?!\s*(?:%|off|discount|sector|plot|road|street|lines|nagar|colony))/i
+    /\b(?:qty|quantity|want|buy|need|order)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:%|off|discount|sector|plot|road|street|lines|nagar|colony))/i
   );
   if (intentMatch) {
-    const n = Number(intentMatch[1]);
+    const n = wordQuantities[intentMatch[1].toLowerCase()] || Number(intentMatch[1]);
     if (n >= 1 && n <= 200) return n;
   }
 
@@ -146,7 +160,11 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
   const lower = rawText.toLowerCase();
 
   // Recover recent product/size/color/city context from previous customer/AI turns
-  const historyText = messages.map((m) => m.text || '').join(' \n ');
+  const customerHistory = messages
+    .filter((message) => message.sender === 'customer')
+    .slice(-6)
+    .map((message) => String(message.text || ''));
+  const historyText = customerHistory.join(' \n ');
   const recentProduct =
     detectProductInText(workingState.products, rawText) ||
     detectProductInText(workingState.products, historyText);
@@ -178,6 +196,41 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
       newOrders: [],
       newAlerts: [],
       updatedProducts: workingState.products,
+      unmetRequests: [],
+      escalated: false,
+      escalationReason: '',
+      engine: 'local-tool-engine',
+    };
+  }
+
+  if (
+    /\b(sales|revenue|profit|turnover|business performance)\b/i.test(lower)
+  ) {
+    return {
+      replyText:
+        'I can help with products, sizes, offers, and orders, but store sales information is private. Please contact the store owner for business details.',
+      products: [],
+      toolsUsed: [],
+      toolLogs: [],
+      newOrders: [],
+      newAlerts: [],
+      updatedProducts: workingState.products,
+      unmetRequests: [],
+      escalated: false,
+      escalationReason: '',
+      engine: 'local-tool-engine',
+    };
+  }
+
+  if (workingState.products.length === 0) {
+    return {
+      replyText: `Thanks for your message! ${workingState.settings.storeName || 'This store'} has not added any products yet. Please check back soon or contact the store owner for help.`,
+      products: [],
+      toolsUsed: [],
+      toolLogs: [],
+      newOrders: [],
+      newAlerts: [],
+      updatedProducts: [],
       unmetRequests: [],
       escalated: false,
       escalationReason: '',
@@ -220,6 +273,124 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
     };
   }
 
+  if (
+    /\b(return policy|return this|exchange policy|warranty|payment methods|cash on delivery|cod)\b/i.test(
+      rawText
+    )
+  ) {
+    const reason = 'seller_policy_question';
+    executeAgentTool(
+      'escalate_to_human',
+      { reason, summary: `Customer needs a store-specific policy answer: "${rawText.slice(0, 90)}"` },
+      workingState,
+      ctx
+    );
+    return {
+      replyText:
+        'I want to make sure you get the correct store policy, so I’ve asked the store owner to confirm this for you.',
+      products: [],
+      toolsUsed: [...new Set(workingState.toolsUsed)],
+      toolLogs: workingState.toolLogs,
+      newOrders: [],
+      newAlerts: workingState.newAlerts,
+      updatedProducts: workingState.products,
+      unmetRequests: [],
+      escalated: true,
+      escalationReason: reason,
+      engine: 'local-tool-engine',
+    };
+  }
+
+  if (/\b(size chart|size guide|what size|help me choose a size|fit guide)\b/i.test(lower)) {
+    if (recentProduct) {
+      const inventory = executeAgentTool(
+        'check_inventory',
+        { productQueryOrId: recentProduct.id, color: currentColor },
+        workingState,
+        ctx
+      );
+      const sizes = [
+        ...new Set(
+          (inventory.availableVariants || []).map((variant) => normalizeSize(variant.size))
+        ),
+      ];
+      return {
+        replyText: sizes.length
+          ? `${recentProduct.name} currently has these in-stock sizes: ${sizes.join(', ')}. I can check the stock for a particular size if you tell me which one you usually wear.`
+          : `I don’t have an in-stock size list for ${recentProduct.name} right now. Would you like me to ask the store owner to check?`,
+        products: deduplicateCards(workingState.productCards).slice(0, 2),
+        toolsUsed: [...new Set(workingState.toolsUsed)],
+        toolLogs: workingState.toolLogs,
+        newOrders: [],
+        newAlerts: [],
+        updatedProducts: workingState.products,
+        unmetRequests: [],
+        escalated: false,
+        escalationReason: '',
+        engine: 'local-tool-engine',
+      };
+    }
+    return {
+      replyText:
+        'I can help check available sizes, but the best fit depends on the item. Which product are you interested in, and what size do you usually wear?',
+      products: [],
+      toolsUsed: [],
+      toolLogs: [],
+      newOrders: [],
+      newAlerts: [],
+      updatedProducts: workingState.products,
+      unmetRequests: [],
+      escalated: false,
+      escalationReason: '',
+      engine: 'local-tool-engine',
+    };
+  }
+
+  if (/\b(compare|versus|vs\.?)\b/i.test(lower)) {
+    const candidates = workingState.products.filter((product) => {
+      const category = product.category?.toLowerCase().replace(/s$/, '') || '';
+      return (
+        lower.includes(product.name.toLowerCase()) ||
+        (category &&
+          lower.includes(category) &&
+          (product.variants || []).some((variant) =>
+            lower.includes(String(variant.color || '').toLowerCase())
+          ))
+      );
+    });
+    if (candidates.length >= 2) {
+      const comparisons = candidates.slice(0, 3).map((product) => {
+        const inventory = executeAgentTool(
+          'check_inventory',
+          { productQueryOrId: product.id },
+          workingState,
+          ctx
+        );
+        const sizes = [
+          ...new Set(
+            (inventory.availableVariants || []).map((variant) => normalizeSize(variant.size))
+          ),
+        ];
+        return `${product.name}: ₹${Number(product.priceInr).toLocaleString('en-IN')}, ${
+          sizes.length ? `sizes ${sizes.join(', ')}` : 'currently out of stock'
+        }`;
+      });
+      return {
+        replyText: `${comparisons.join('\n')}\n\nWhich one would you like to know more about?`,
+        products: deduplicateCards(workingState.productCards).slice(0, 3),
+        toolsUsed: [...new Set(workingState.toolsUsed)],
+        toolLogs: workingState.toolLogs,
+        newOrders: [],
+        newAlerts: [],
+        updatedProducts: workingState.products,
+        unmetRequests: [],
+        escalated: false,
+        escalationReason: '',
+        engine: 'local-tool-engine',
+      };
+    }
+  }
+
   // 2. Check discount / bargain requests (e.g. "40% off", "discount", "₹900")
   const pctMatch = rawText.match(/(\d+(?:\.\d+)?)\s*%/);
   const priceOfferMatch = rawText.match(/(?:₹|rs\.?\s*|for\s+)(\d{3,5})\b/i);
@@ -241,6 +412,31 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
   if (asksDiscount || activeCampaign) {
     const targetProduct = recentProduct || workingState.products[0];
     const policy = getDiscountPolicy(workingState.settings);
+    if (!recentProduct) {
+      const recommendedCampaigns = policy.campaigns.filter(
+        (campaign) =>
+          campaign.recommended === true &&
+          Number(campaign.discountPercent) <= policy.maxAutoDiscountPercent
+      );
+      const offerText = recommendedCampaigns.length
+        ? ` Current recommended offers include ${recommendedCampaigns
+            .map((campaign) => `${campaign.label} (${campaign.discountPercent}% off)`)
+            .join(' and ')} on eligible orders.`
+        : '';
+      return {
+        replyText: `I’d be happy to check the best eligible price.${offerText} Which product would you like a quote for?`,
+        products: [],
+        toolsUsed: [],
+        toolLogs: [],
+        newOrders: [],
+        newAlerts: [],
+        updatedProducts: workingState.products,
+        unmetRequests: [],
+        escalated: false,
+        escalationReason: '',
+        engine: 'local-tool-engine',
+      };
+    }
     const subtotalInr = targetProduct.priceInr * explicitQty;
     const recommendedCampaign =
       !customerCampaign && asksDiscount
@@ -527,8 +723,24 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
       };
     }
 
+    const product = workingState.products.find((item) => item.id === recentProduct.id);
+    const marketPrice = Number(product?.marketPriceInr || inv.priceInr);
+    const priceNote =
+      marketPrice > inv.priceInr
+        ? ` (₹${(marketPrice - inv.priceInr).toLocaleString('en-IN')} below market price)`
+        : '';
+    const variantSummary = (inv.availableVariants || [])
+      .filter((variant) => !currentColor || variant.color === currentColor)
+      .map((variant) => `${variant.color}/${variant.size}`)
+      .slice(0, 6)
+      .join(', ');
+    const productDetails =
+      /\b(material|fabric|cotton|gsm|feature|description|made of)\b/i.test(lower) &&
+      product?.description
+        ? ` ${product.description}`
+        : '';
     return {
-      replyText: `Yes! ${recentProduct.name}${currentSize ? ` (${currentColor || inv.matchedVariants?.[0]?.color || 'Standard'} / ${currentSize})` : ''} is in stock (${inv.stock} units available) at ₹${inv.priceInr.toLocaleString('en-IN')}.${deliveryNote}\n\nTo place your order, please reply with your full name, phone/handle, delivery address, and say "confirm".`,
+      replyText: `Yes! ${recentProduct.name}${currentSize ? ` (${currentColor || inv.matchedVariants?.[0]?.color || 'Standard'} / ${currentSize})` : ''} is in stock (${inv.stock} units available) at ₹${inv.priceInr.toLocaleString('en-IN')}${priceNote}.${variantSummary ? ` Available options: ${variantSummary}.` : ''}${productDetails}${deliveryNote}\n\nTo place an order, please share your name, phone or Instagram handle, delivery address, and confirm the order.`,
       products: deduplicateCards(workingState.productCards).slice(0, 2),
       toolsUsed: [...new Set(workingState.toolsUsed)],
       toolLogs: workingState.toolLogs,
@@ -544,9 +756,25 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
 
   // 5. Delivery-only question
   if (currentCity || /\b(deliver|delivery|shipping)\b/.test(lower)) {
+    if (!currentCity) {
+      return {
+        replyText:
+          'Which city would you like delivery to? I can check the supported locations and delivery estimate.',
+        products: [],
+        toolsUsed: [],
+        toolLogs: [],
+        newOrders: [],
+        newAlerts: [],
+        updatedProducts: workingState.products,
+        unmetRequests: [],
+        escalated: false,
+        escalationReason: '',
+        engine: 'local-tool-engine',
+      };
+    }
     const deliv = executeAgentTool(
       'check_delivery_availability',
-      { location: currentCity || rawText },
+      { location: currentCity },
       workingState,
       ctx
     );
@@ -578,8 +806,15 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
     });
   }
 
+  const featuredProducts = searchRes.products.slice(0, 3);
+  const featuredText = featuredProducts.length
+    ? ` Here are a few available styles: ${featuredProducts
+        .map((product) => `${product.name} (₹${Number(product.priceInr).toLocaleString('en-IN')})`)
+        .join('; ')}.`
+    : '';
+  const greeting = /^(hi|hello|hey|good morning|good afternoon|good evening)\b/i.test(lower);
   return {
-    replyText: `Welcome to ${workingState.settings.storeName || 'our store'}! Here are our featured styles ready to ship across India. Tell me which item, color, and size you’d like!`,
+    replyText: `${greeting ? `Hello! Welcome to ${workingState.settings.storeName || 'our store'}.` : `Thanks for reaching out to ${workingState.settings.storeName || 'our store'}.`}${featuredText} Tell me the product, color, and size you’re looking for.`,
     products: deduplicateCards(workingState.productCards).slice(0, 3),
     toolsUsed: [...new Set(workingState.toolsUsed)],
     toolLogs: workingState.toolLogs,

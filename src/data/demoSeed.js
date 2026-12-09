@@ -62,6 +62,23 @@ export const DEFAULT_STORE_SETTINGS = {
   handoffKeywords: 'refund, complaint, manager, human, damaged, legal',
 };
 
+export function createEmptySellerState(displayName = '') {
+  const firstName = String(displayName).trim().split(/\s+/)[0]?.slice(0, 40);
+  const settings = structuredClone(DEFAULT_STORE_SETTINGS);
+  settings.storeName = firstName ? `${firstName}'s Apparel Store` : 'My Apparel Store';
+  settings.discountPolicy.campaigns = [];
+
+  return {
+    settings,
+    products: [],
+    orders: [],
+    conversations: [],
+    whatsappAlerts: [],
+    agentLogs: [],
+    unmetRequests: [],
+  };
+}
+
 export const INITIAL_PRODUCTS = [
   {
     id: 'prod-blue-hoodie',

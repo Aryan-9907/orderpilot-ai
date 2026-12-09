@@ -1,0 +1,78 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { authenticateGeminiRequest } from '../netlify/functions/_shared/auth.mjs';
+import { handler as agentHandler } from '../netlify/functions/agent.mjs';
+import { handler as assistantHandler } from '../netlify/functions/assistant.mjs';
+
+const originalFirebaseKey = process.env.VITE_FIREBASE_API_KEY;
+const originalGeminiKey = process.env.GEMINI_API_KEY;
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  if (originalFirebaseKey === undefined) delete process.env.VITE_FIREBASE_API_KEY;
+  else process.env.VITE_FIREBASE_API_KEY = originalFirebaseKey;
+  if (originalGeminiKey === undefined) delete process.env.GEMINI_API_KEY;
+  else process.env.GEMINI_API_KEY = originalGeminiKey;
+});
+
+describe('Gemini endpoint authentication', () => {
+  it('rejects requests without a Firebase ID token before calling Firebase', async () => {
+    process.env.VITE_FIREBASE_API_KEY = 'test-key';
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+
+    const result = await authenticateGeminiRequest({ headers: {} });
+
+    expect(result).toEqual({
+      ok: false,
+      statusCode: 401,
+      error: 'Sign in is required to use Gemini.',
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('limits each verified user to 20 Gemini requests per minute', async () => {
+    process.env.VITE_FIREBASE_API_KEY = 'test-key';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ users: [{ localId: 'rate-limit-test-user' }] })))
+    );
+    const event = { headers: { authorization: 'Bearer test-token' } };
+    const responses = [];
+
+    for (let index = 0; index < 21; index += 1) {
+      responses.push(await authenticateGeminiRequest(event));
+    }
+
+    expect(responses.slice(0, 20).every((result) => result.ok)).toBe(true);
+    expect(responses[20]).toEqual({
+      ok: false,
+      statusCode: 429,
+      error: 'Gemini request limit reached. Try again shortly.',
+    });
+  });
+
+  it('rejects unauthenticated customer-agent requests before calling Gemini', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const result = await agentHandler({
+      httpMethod: 'POST',
+      body: JSON.stringify({
+        conversation: { id: 'test', messages: [{ sender: 'customer', text: 'Hi' }] },
+        storeState: {},
+      }),
+    });
+
+    expect(result.statusCode).toBe(401);
+    expect(JSON.parse(result.body).error).toMatch(/Sign in is required/);
+  });
+
+  it('keeps the business assistant Gemini-only and requires sign-in', async () => {
+    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    const result = await assistantHandler({
+      httpMethod: 'POST',
+      body: JSON.stringify({ question: 'How much did I sell today?', context: {} }),
+    });
+
+    expect(result.statusCode).toBe(401);
+    expect(JSON.parse(result.body).error).toMatch(/Sign in is required/);
+  });
+});

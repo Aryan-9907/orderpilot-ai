@@ -5,7 +5,13 @@ import tailwindcss from '@tailwindcss/vite';
 function attachAgentMiddleware(middlewares, env) {
   middlewares.use(async (req, res, next) => {
     const cleanUrl = (req.url || '').split('?')[0];
-    if (cleanUrl !== '/.netlify/functions/agent' && cleanUrl !== '/api/agent') {
+    const isAssistant =
+      cleanUrl === '/.netlify/functions/assistant' || cleanUrl === '/api/assistant';
+    const validEndpoint =
+      isAssistant ||
+      cleanUrl === '/.netlify/functions/agent' ||
+      cleanUrl === '/api/agent';
+    if (!validEndpoint) {
       return next();
     }
 
@@ -19,16 +25,22 @@ function attachAgentMiddleware(middlewares, env) {
     if (env.GEMINI_API_KEY && !process.env.GEMINI_API_KEY) {
       process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
     }
+    if (env.VITE_FIREBASE_API_KEY && !process.env.VITE_FIREBASE_API_KEY) {
+      process.env.VITE_FIREBASE_API_KEY = env.VITE_FIREBASE_API_KEY;
+    }
 
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
     req.on('end', async () => {
       try {
         const rawBody = Buffer.concat(chunks).toString('utf8');
-        const { handler } = await import('./netlify/functions/agent.mjs');
+        const { handler } = isAssistant
+          ? await import('./netlify/functions/assistant.mjs')
+          : await import('./netlify/functions/agent.mjs');
         const result = await handler({
           httpMethod: 'POST',
           body: rawBody,
+          headers: req.headers,
         });
         res.statusCode = result.statusCode || 200;
         if (result.headers) {

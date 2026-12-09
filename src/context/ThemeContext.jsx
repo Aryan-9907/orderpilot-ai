@@ -32,13 +32,7 @@ export function ThemeProvider({ children }) {
     }
   }, [theme]);
 
-  const toggleTheme = () => {
-    document.documentElement.classList.add('tt');
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-    setTimeout(() => {
-      document.documentElement.classList.remove('tt');
-    }, 600);
-  };
+  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>

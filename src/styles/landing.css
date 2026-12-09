@@ -48,10 +48,6 @@
   color-scheme: light;
 }
 
-.tt * {
-  transition: background-color 0.45s, color 0.45s, border-color 0.45s !important;
-}
-
 .landing-root {
   position: relative;
   min-height: 100vh;

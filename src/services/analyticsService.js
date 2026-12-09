@@ -1,3 +1,182 @@
+const SALE_STATUSES = new Set(['Confirmed', 'Processing', 'Completed']);
+
+function startOfLocalDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function startOfLocalMonth(date) {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function orderTime(order) {
+  const timestamp = Date.parse(order.createdAt || '');
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+export function filterOrdersByDateRange(orders = [], start = null, endExclusive = null) {
+  const startTime = start instanceof Date ? start.getTime() : Number(start);
+  const endTime = endExclusive instanceof Date ? endExclusive.getTime() : Number(endExclusive);
+  const hasStart = start !== null && start !== undefined && Number.isFinite(startTime);
+  const hasEnd = endExclusive !== null && endExclusive !== undefined && Number.isFinite(endTime);
+  if (!hasStart && !hasEnd) return orders;
+
+  return orders.filter((order) => {
+    const time = orderTime(order);
+    return (
+      time !== null &&
+      (!hasStart || time >= startTime) &&
+      (!hasEnd || time < endTime)
+    );
+  });
+}
+
+function summarizeSales(orders, startTime, endTime) {
+  let orderCount = 0;
+  let revenueInr = 0;
+  let unitsSold = 0;
+  let discountSavingsInr = 0;
+
+  for (const order of orders) {
+    const time = orderTime(order);
+    if (
+      !SALE_STATUSES.has(order.status) ||
+      time === null ||
+      time < startTime ||
+      time >= endTime
+    ) {
+      continue;
+    }
+    orderCount += 1;
+    revenueInr += Number(order.finalPriceInr) || 0;
+    unitsSold += Number(order.quantity) || 1;
+    discountSavingsInr += Number(order.discountAmountInr) || 0;
+  }
+
+  return { orderCount, revenueInr, unitsSold, discountSavingsInr };
+}
+
+export function buildAssistantContext(storeData, now = new Date()) {
+  const orders = storeData?.orders || [];
+  const today = startOfLocalDay(now);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const last7Days = new Date(today);
+  last7Days.setDate(last7Days.getDate() - 6);
+  const last30Days = new Date(today);
+  last30Days.setDate(last30Days.getDate() - 29);
+  const thisMonth = startOfLocalMonth(now);
+  const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const thisYear = new Date(now.getFullYear(), 0, 1);
+  const last12Months = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+  const periods = {
+    today: summarizeSales(orders, today.getTime(), tomorrow.getTime()),
+    yesterday: summarizeSales(orders, yesterday.getTime(), today.getTime()),
+    last7Days: summarizeSales(orders, last7Days.getTime(), tomorrow.getTime()),
+    last30Days: summarizeSales(orders, last30Days.getTime(), tomorrow.getTime()),
+    thisMonth: summarizeSales(orders, thisMonth.getTime(), tomorrow.getTime()),
+    lastMonth: summarizeSales(orders, lastMonth.getTime(), thisMonth.getTime()),
+    thisYear: summarizeSales(orders, thisYear.getTime(), tomorrow.getTime()),
+    last12Months: summarizeSales(orders, last12Months.getTime(), tomorrow.getTime()),
+    allTime: summarizeSales(orders, Number.NEGATIVE_INFINITY, tomorrow.getTime()),
+  };
+
+  const monthlySales = [];
+  for (let offset = 11; offset >= 0; offset -= 1) {
+    const monthStart = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
+    monthlySales.push({
+      month: monthStart.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }),
+      ...summarizeSales(orders, monthStart.getTime(), nextMonth.getTime()),
+    });
+  }
+
+  const productSales = new Map();
+  for (const order of orders) {
+    if (!SALE_STATUSES.has(order.status)) continue;
+    const current = productSales.get(order.productId) || {
+      name: String(order.productName || 'Product').slice(0, 80),
+      unitsSold: 0,
+      revenueInr: 0,
+    };
+    current.unitsSold += Number(order.quantity) || 1;
+    current.revenueInr += Number(order.finalPriceInr) || 0;
+    productSales.set(order.productId, current);
+  }
+
+  const threshold = Number(storeData?.settings?.lowStockThreshold ?? 3);
+  const lowStockVariants = [];
+  let variantCount = 0;
+  let unitsInStock = 0;
+  for (const product of storeData?.products || []) {
+    for (const variant of product.variants || []) {
+      const stock = Number(variant.stock) || 0;
+      variantCount += 1;
+      unitsInStock += stock;
+      if (stock <= threshold && lowStockVariants.length < 12) {
+        lowStockVariants.push({
+          product: String(product.name || 'Product').slice(0, 80),
+          color: String(variant.color || '').slice(0, 40),
+          size: String(variant.size || '').slice(0, 12),
+          stock,
+        });
+      }
+    }
+  }
+
+  const conversations = storeData?.conversations || [];
+  const discountPolicy = storeData?.settings?.discountPolicy || {};
+  return {
+    generatedAt: now.toISOString(),
+    storeName: String(storeData?.settings?.storeName || 'Store').slice(0, 80),
+    periods,
+    monthlySales: monthlySales.map(({ discountSavingsInr, unitsSold, ...month }) => month),
+    orderStatuses: orders.reduce(
+      (counts, order) => {
+        const status = {
+          'Pending confirmation': 'pending',
+          Confirmed: 'confirmed',
+          Processing: 'processing',
+          Completed: 'completed',
+          Cancelled: 'cancelled',
+        }[order.status];
+        if (status) counts[status] += 1;
+        return counts;
+      },
+      { pending: 0, confirmed: 0, processing: 0, completed: 0, cancelled: 0 }
+    ),
+    inventory: {
+      productCount: (storeData?.products || []).length,
+      variantCount,
+      unitsInStock,
+      lowStockVariants,
+    },
+    topProducts: [...productSales.values()]
+      .sort((left, right) => right.revenueInr - left.revenueInr)
+      .slice(0, 10),
+    campaigns: (discountPolicy.campaigns || []).slice(0, 12).map((campaign) => ({
+      code: String(campaign.code || '').slice(0, 24),
+      label: String(campaign.label || '').slice(0, 80),
+      discountPercent: Number(campaign.discountPercent) || 0,
+      minimumOrderInr: Number(campaign.minOrderInr) || 0,
+      active: campaign.active !== false,
+      recommended: campaign.recommended === true,
+    })),
+    conversations: {
+      total: conversations.length,
+      aiHandled: conversations.filter((item) => item.handlerMode !== 'HUMAN').length,
+      humanHandled: conversations.filter((item) => item.handlerMode === 'HUMAN').length,
+      closed: conversations.filter((item) => item.closedAt || item.status === 'Closed').length,
+    },
+    policies: {
+      maximumDiscountPercent: Number(discountPolicy.maxAutoDiscountPercent) || 0,
+      lowStockThreshold: threshold,
+      supportedDeliveryCities: (storeData?.settings?.deliveryCities || []).slice(0, 30),
+    },
+  };
+}
+
 export function computeBusinessInsights(storeData) {
   const products = storeData?.products || [];
   const orders = storeData?.orders || [];
@@ -13,9 +192,9 @@ export function computeBusinessInsights(storeData) {
 
   const totalRevenueInr = confirmedOrders.reduce((sum, o) => sum + (o.finalPriceInr || 0), 0);
 
-  // Top-selling products computed strictly from actual orders
+  // Sales rankings exclude pending confirmations and cancelled orders.
   const productSalesMap = {};
-  for (const ord of activeOrders) {
+  for (const ord of confirmedOrders) {
     if (!productSalesMap[ord.productId]) {
       productSalesMap[ord.productId] = {
         productId: ord.productId,
@@ -50,7 +229,7 @@ export function computeBusinessInsights(storeData) {
 
   // Size demand across orders
   const sizeDemand = {};
-  for (const ord of activeOrders) {
+  for (const ord of confirmedOrders) {
     sizeDemand[ord.size] = (sizeDemand[ord.size] || 0) + (ord.quantity || 1);
   }
 

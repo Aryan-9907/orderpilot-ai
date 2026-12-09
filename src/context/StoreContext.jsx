@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { isFirebaseConfigured } from '../firebase/env';
 import {
+  createEmptySellerState,
   DEFAULT_STORE_SETTINGS,
   INITIAL_AGENT_LOGS,
   INITIAL_CONVERSATIONS,
@@ -22,6 +23,7 @@ const TAB_TO_HASH = {
   insights: 'insights',
   discounts: 'discounts',
   settings: 'preferences',
+  assistant: 'assistant',
 };
 
 const HASH_TO_TAB = {
@@ -34,6 +36,7 @@ const HASH_TO_TAB = {
   insights: 'insights',
   discounts: 'discounts',
   preferences: 'settings',
+  assistant: 'assistant',
 };
 
 function buildInitialState() {
@@ -120,14 +123,11 @@ export function StoreProvider({ children }) {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(isFirebaseConfigured);
   const [authError, setAuthError] = useState('');
-  const [showLogsPanel, setShowLogsPanel] = useState(false);
   const [isAgentThinking, setIsAgentThinking] = useState(false);
   const [liveAgentStep, setLiveAgentStep] = useState('');
 
   const [storeData, setStoreData] = useState(() => loadDemoState());
-  const [selectedConversationId, setSelectedConversationId] = useState(
-    () => loadDemoState().conversations[0]?.id || ''
-  );
+  const [selectedConversationId, setSelectedConversationId] = useState('');
   const [syncStatus, setSyncStatus] = useState('Demo Mode');
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
@@ -222,13 +222,10 @@ export function StoreProvider({ children }) {
                   unmetRequests: remoteData.unmetRequests || [],
                 });
               } else {
-                const starter = buildInitialState();
-                starter.settings.storeName = firebaseUser.displayName
-                  ? `${firebaseUser.displayName.split(' ')[0]}'s Apparel Store`
-                  : 'My Apparel Store';
-                await api.setDoc(sellerRef, starter);
+                const emptyStore = createEmptySellerState(firebaseUser.displayName);
+                await api.setDoc(sellerRef, emptyStore);
                 if (!active) return;
-                setStoreData(starter);
+                setStoreData(emptyStore);
               }
               setMode('seller');
               setSyncStatus('Firebase Synced');
@@ -389,8 +386,6 @@ export function StoreProvider({ children }) {
         resetDemoData,
         loginWithGoogle,
         logout,
-        showLogsPanel,
-        setShowLogsPanel,
         isAgentThinking,
         setIsAgentThinking,
         liveAgentStep,

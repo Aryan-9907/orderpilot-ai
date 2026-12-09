@@ -66,7 +66,7 @@ export default function LoginPage() {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <CheckCircle2 className="i" style={{ color: 'var(--ok)' }} aria-hidden="true" />
-            <span>New sellers start with a ready-to-edit ₹ INR clothing catalogue.</span>
+            <span>New seller workspaces start empty, ready for your own products and offers.</span>
           </div>
         </div>
 
