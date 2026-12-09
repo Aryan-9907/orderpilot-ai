@@ -1,67 +1,132 @@
 # OrderPilot AI
 
-Autonomous AI sales employee for Instagram clothing businesses — built with React, Vite, Firebase (Google Auth + Realtime Database), Netlify Functions, and `@google/genai` (`gemini-3.8-flash`).
+**PromptWars RU · Challenge 1: Autonomous Systems**
 
-## Key Features
+OrderPilot is an AI sales operator for small Instagram clothing sellers. It can answer product questions from the seller's catalogue, check stock and delivery rules, apply discount policy, create and update orders, and escalate requests that need a person. The seller can review conversations, inventory, orders, and business metrics in one workspace.
 
-- **Unified Design System (`orderpilot-design`)**: Cohesive blue SaaS design language across Landing Page, Login, and Seller Workspace with light mode default, opt-in dark mode toggle, dotted-grid backdrop, sliding top-navigation indicator pill, and accessible modals.
-- **Authenticated Gemini APIs**: The Netlify functions use server-side `GEMINI_API_KEY`, verify Firebase ID tokens, and apply a best-effort per-instance request limit. The customer demo uses the labeled offline policy fallback; seller Gemini requests require sign-in.
-- **Interactive Customer Inbox (`src/pages/InboxPage.jsx`)**: Multi-turn Instagram DM simulation, catalogue-backed product cards, Human Takeover / Hand back to AI, deal closing, per-conversation activity, and seller alerts. Customer messages are entered manually so the inbox stays tied to the seller's own catalogue and policies.
-- **Seller Workspace**: Overview KPIs, Products & Inventory with minimum selling prices, recommended and code-only discount campaigns, Orders linked to their originating conversations, date-filtered Insights with CSV/PDF export, and a Gemini-only read-only business assistant with agent activity logs.
-- **New seller accounts**: Firebase-backed accounts start with empty business data. Demo mode retains sample products and offers for testing.
+## Challenge fit
 
-## Local Development
+The challenge asks for an AI system that completes multi-step tasks, makes decisions, uses tools, and adapts to changing information. OrderPilot applies that loop to a clothing order:
+
+1. Read the customer message and the current seller workspace.
+2. Call catalogue, inventory, pricing-policy, and order tools as needed.
+3. Use tool results to decide whether to answer, offer an allowed price, create an order, or hand off to the seller.
+4. Persist seller-side changes and show the tool activity in the inbox.
+
+The agent uses an allowlisted set of tools and deterministic policy checks for stock, order status, and price floors. Gemini chooses the next step; application code validates and applies the business operation. Human takeover is available for exceptions.
+
+## Product capabilities
+
+- **Seller inbox:** multi-turn customer conversations, AI/human handoff, deal closing, activity logs, and order-linked chats. Messages are entered by the seller for the customer simulation; no fixed challenge prompts are shown.
+- **Catalogue and inventory:** product variants, stock, pricing floors, delivery availability, and up to five compressed product photos.
+- **Order operations:** create and update orders with validated status transitions and stock changes.
+- **Seller controls:** store settings, discount campaigns, low-stock alerts, insights, CSV/PDF export, and a read-only business assistant.
+- **Overview:** sales summaries, daily revenue, order-status distribution, recent orders, and product performance.
+- **Demo mode:** synthetic sample data for evaluation without signing in. Signed-in seller accounts start with an empty workspace.
+
+## Screenshots
+
+These screenshots were captured from the running app in demo mode; names, products, and order metrics shown are synthetic demo data.
+
+### Landing page
+
+![OrderPilot landing page](docs/screenshots/landing-page.png)
+
+### Seller overview
+
+![Seller overview with sales and order-status charts](docs/screenshots/seller-overview.png)
+
+### Seller inbox
+
+![Seller inbox showing catalogue-aware customer conversation](docs/screenshots/seller-inbox.png)
+
+## Architecture
+
+| Area | Implementation |
+| --- | --- |
+| UI | React 19, Vite, Lucide icons, responsive CSS |
+| Authentication | Firebase Authentication (Google and email/password) |
+| Seller persistence | Firebase Realtime Database at `/sellers/{uid}` |
+| AI | Gemini through server-side Netlify Functions |
+| Local development | Vite middleware serves the Netlify function routes |
+| Tests | Vitest unit and service tests |
+
+The browser sends Firebase ID tokens to the server functions. The functions verify each token with Firebase before calling Gemini. Seller data is scoped in Realtime Database rules to the authenticated user's UID. Local browser storage is an offline cache, not a cross-device backup.
+
+## Quick start
+
+Requirements: Node.js 20 or newer and npm.
 
 ```bash
 npm install
+cp .env.example .env
+# Fill in the local values described below.
 npm run dev
 ```
 
-For local Gemini conversations, create a Gemini API key and put it in `.env` as `GEMINI_API_KEY` (never use a `VITE_` prefix). Configure Firebase as described below, then sign in: both Gemini functions require a verified Firebase ID token. `npm run dev` serves the website and its local middleware for `/.netlify/functions/agent` and `/.netlify/functions/assistant`. Without a signed-in Firebase account, the customer demo uses the labeled offline fallback and the business assistant remains unavailable.
+The customer demo works without credentials. Firebase login and seller persistence require Firebase configuration. Gemini-backed features also require a server-side Gemini key.
 
-Never paste API keys into source files, commits, or chat. If a key has been shared, revoke it and create a replacement before use.
+### Environment variables
 
-## Firebase Setup
+Copy `.env.example` to `.env` and configure:
 
-1. Create a Firebase project on the **Spark (no-cost) plan** and register a Web App. A billing account is not needed for Spark. Copy the Web App configuration into a local `.env` using the `VITE_FIREBASE_*` names from `.env.example`.
-2. In Firebase Authentication, enable Google and Email/Password as sign-in providers and add `localhost` plus the deployed website domain to Authorized domains. The Login page supports Google sign-in and email sign-in/account creation.
-3. Create a Firebase Realtime Database and set `VITE_FIREBASE_DATABASE_URL` to its database URL. Deploy the included owner-only rules:
+| Variable | Where | Purpose |
+| --- | --- | --- |
+| `VITE_FIREBASE_API_KEY` | Browser config and server | Firebase web app config and ID-token verification |
+| `VITE_FIREBASE_AUTH_DOMAIN` | Browser | Firebase Authentication |
+| `VITE_FIREBASE_PROJECT_ID` | Browser and server | Firebase project identifier |
+| `VITE_FIREBASE_DATABASE_URL` | Browser | Realtime Database endpoint |
+| `VITE_FIREBASE_STORAGE_BUCKET` | Browser | Firebase web app config |
+| `VITE_FIREBASE_MESSAGING_SENDER_ID` | Browser | Firebase web app config |
+| `VITE_FIREBASE_APP_ID` | Browser | Firebase web app config |
+| `VITE_FIREBASE_MEASUREMENT_ID` | Browser, optional | Firebase Analytics |
+| `GEMINI_API_KEY` | Server only | Primary Gemini API key; never prefix with `VITE_` |
+| `GEMINI_API_KEY_FALLBACK` | Server only, optional | Secondary key tried after primary-key request failure |
+
+Firebase web configuration is public client configuration. Service-account keys, personal tokens, and `GEMINI_API_KEY` are secrets and must stay out of source control. `.gitignore` excludes `.env*` while allowing the placeholder-only `.env.example`.
+
+### Firebase setup
+
+1. Create/register a Firebase project and web app. Enable Google and Email/Password in Authentication, and authorize `localhost` plus the deployed domain.
+2. Create a Realtime Database and set its URL in `VITE_FIREBASE_DATABASE_URL`.
+3. Deploy the UID-scoped rules in `database.rules.json`:
 
    ```bash
    npx --yes firebase-tools login
-   npx --yes firebase-tools deploy --only database
+   npx --yes firebase-tools deploy --only database --project YOUR_FIREBASE_PROJECT_ID
    ```
 
-   The rules allow each signed-in seller to read and write only `sellers/{their-auth-uid}`. New accounts start empty; create products and campaigns yourself. Demo sample data is separate and remains available without signing in.
+4. Set `GEMINI_API_KEY` as a Netlify function environment variable. For local development, put it in `.env` only. Restart Vite after changing environment variables.
 
-   If Realtime Database is unavailable after sign-in, seller changes are saved in browser storage for that Firebase UID and retried on reconnect or the next sign-in. This fallback is specific to that browser/device, is not encrypted, and does not sync across devices until Realtime Database is available.
-4. Add `GEMINI_API_KEY` as a server-side environment variable in Netlify for deployment; set it in local `.env` only for local development. The backend also needs `VITE_FIREBASE_API_KEY` to verify sign-in tokens. `VITE_FIREBASE_MEASUREMENT_ID` is optional and enables Firebase Analytics in supported browsers. Restart the dev server after changing `.env`, then use the Login page’s Google or email sign-in to verify authentication and Realtime Database sync.
+Optionally set `GEMINI_API_KEY_FALLBACK` in the same private environment. Gemini endpoints try the primary key first and then the distinct fallback key. If both fail, customer inbox turns use the local policy engine. The read-only assistant reports that Gemini is unavailable because it has no local analytics-language model.
 
-Firebase Spark includes limited no-cost Realtime Database usage. Quotas are shared at project level and may change; check the [official Firebase pricing page](https://firebase.google.com/pricing). Gemini API and Netlify function usage have separate quotas and terms; Firebase Spark does not make those services free.
+On a database permission/network failure, the app keeps changes in the current browser's per-UID cache and retries when it reconnects. Verify sync by signing in and checking the workspace status indicator.
 
-To get setup help, provide the Firebase project ID, Web App config values (`apiKey`, `authDomain`, `projectId`, `databaseURL`, `storageBucket`, `messagingSenderId`, and `appId`), and the domain(s) that should be authorized. These client configuration values are not service-account credentials; never send a service-account JSON/private key, OAuth client secret, Gemini API key, or account password. You can also keep the config private by entering it directly in your local `.env` and sharing only setup errors.
-
-## Testing & Build
+## Quality checks
 
 ```bash
 npm test
 npm run build
 ```
 
-The Vitest suite covers catalogue lookup, inventory and order workflows, pricing policy, analytics, local-agent behavior, seller-cache persistence, Gemini tool execution, and endpoint authentication/security.
+Tests cover catalogue lookup, pricing policy, inventory/order workflows, analytics, seller cache, local fallback behavior, agent tools, and endpoint authentication. The rate limiter is in-memory and best-effort per serverless instance; production abuse control should use a shared rate-limit store and monitoring. No automated end-to-end browser or live Firebase test is currently configured.
 
-## Data and Security
+## Accessibility and safety
 
-- Firebase Authentication handles Google and email sign-in. Seller workspace data is stored in Realtime Database at `/sellers/{uid}`; the database rules allow each authenticated UID to access only its matching seller node.
-- The browser keeps a local per-UID cache and retries pending writes when the connection returns. Browser cache is device-specific and should not be treated as a backup.
-- Gemini API keys stay in Netlify's server environment. The functions verify Firebase ID tokens before invoking Gemini and bound request sizes, conversation history, and per-instance request rates. The in-memory rate limit is best-effort and resets when a function instance restarts.
-- Firebase web configuration is public client configuration, not a secret. Never put service-account credentials or `GEMINI_API_KEY` in browser variables or source control.
-- Customer demo data is synthetic sample content. Seller accounts start with an empty workspace; sample inbox prompts are not shown in the seller inbox.
+The app uses semantic forms and buttons, labels for inputs, accessible names for icon controls, live regions for conversation/status updates, and responsive layouts. Keyboard-only and screen-reader checks should be included in release review. The agent receives seller data needed to handle the conversation; do not use real customer data in public demos. Do not rely on the model alone for stock, order, or discount decisions: those are checked in application tools.
 
-## Netlify Deployment
+## Netlify deployment
 
-Configured via `netlify.toml`:
-- Build command: `npm run build`
-- Publish directory: `dist`
-- Functions directory: `netlify/functions` (`esbuild` bundler)
-- Set `GEMINI_API_KEY` and the required `VITE_FIREBASE_*` environment variables in Netlify Site Settings. Keep `GEMINI_API_KEY` server-only. Firebase Spark, Gemini, and Netlify are separate services with independent limits.
+`netlify.toml` configures `npm run build`, `dist`, and `netlify/functions`. Add all required `VITE_FIREBASE_*` values in the site build environment and `GEMINI_API_KEY` plus optional `GEMINI_API_KEY_FALLBACK` in the function environment. Keep both Gemini keys server-only. Firebase, Gemini, and Netlify each have their own quotas and terms.
+
+## Repository map
+
+```text
+src/pages/       Seller and demo screens
+src/services/    Catalogue, order, policy, analytics, and agent logic
+src/context/     Authentication, routing, seller state, persistence
+src/firebase/    Firebase app and environment configuration
+netlify/functions/  Authenticated Gemini endpoints
+tests/           Unit and security-focused tests
+database.rules.json  Per-seller Realtime Database access rules
+```

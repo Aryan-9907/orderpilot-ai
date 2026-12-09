@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { authenticateGeminiRequest } from './_shared/auth.mjs';
+import { getGeminiApiKeys, withGeminiKeyFallback } from './_shared/geminiKeys.mjs';
 
 const MODEL_NAME = 'gemini-3.8-flash';
 const MAX_BODY_BYTES = 48_000;
@@ -134,8 +135,8 @@ export async function handler(event) {
     return jsonResponse(405, { error: 'Method not allowed.' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+  const apiKeys = getGeminiApiKeys();
+  if (!apiKeys.length) {
     return jsonResponse(503, { error: 'Gemini is not configured on the server.' });
   }
 
@@ -171,6 +172,7 @@ export async function handler(event) {
   ];
 
   try {
+    return await withGeminiKeyFallback(apiKeys, async (apiKey) => {
     const ai = new GoogleGenAI({ apiKey });
     const response = await ai.models.generateContent({
       model: MODEL_NAME,
@@ -190,10 +192,14 @@ export async function handler(event) {
 
     const reply = response?.text?.trim();
     if (!reply) {
-      return jsonResponse(502, { error: 'Gemini returned an empty answer. Please try again.' });
+      throw new Error('Gemini returned an empty answer.');
     }
     return jsonResponse(200, { reply, model: MODEL_NAME });
+    });
   } catch {
-    return jsonResponse(502, { error: 'Gemini could not answer right now. Please try again.' });
+    return jsonResponse(502, {
+      error: 'Gemini could not answer with the configured keys. Please try again.',
+      fallbackRequired: true,
+    });
   }
 }

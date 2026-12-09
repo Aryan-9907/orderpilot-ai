@@ -5,6 +5,7 @@ import {
   executeAgentTool,
 } from '../../src/services/agentTools.js';
 import { authenticateGeminiRequest } from './_shared/auth.mjs';
+import { getGeminiApiKeys, withGeminiKeyFallback } from './_shared/geminiKeys.mjs';
 
 const MODEL_NAME = 'gemini-3.8-flash';
 const MAX_TOOL_ROUNDS = 8;
@@ -43,8 +44,8 @@ export async function handler(event) {
     return jsonResponse(405, { error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+  const apiKeys = getGeminiApiKeys();
+  if (!apiKeys.length) {
     return jsonResponse(503, {
       error: 'GEMINI_API_KEY is not configured on the server.',
       fallbackRequired: true,
@@ -81,22 +82,23 @@ export async function handler(event) {
     return jsonResponse(authentication.statusCode, { error: authentication.error });
   }
 
-  const workingState = {
-    settings: structuredClone(storeState.settings || {}),
-    products: structuredClone(storeState.products || []),
-    orders: structuredClone(storeState.orders || []),
-    whatsappAlerts: structuredClone(storeState.whatsappAlerts || []),
-    toolLogs: [],
-    toolsUsed: [],
-    productCards: [],
-    newOrders: [],
-    newAlerts: [],
-    unmetRequests: [],
-    escalated: false,
-    escalationReason: '',
-  };
-
   try {
+    return await withGeminiKeyFallback(apiKeys, async (apiKey) => {
+    // Each key attempt gets fresh state so failed tool rounds cannot leak into retries.
+    const workingState = {
+      settings: structuredClone(storeState.settings || {}),
+      products: structuredClone(storeState.products || []),
+      orders: structuredClone(storeState.orders || []),
+      whatsappAlerts: structuredClone(storeState.whatsappAlerts || []),
+      toolLogs: [],
+      toolsUsed: [],
+      productCards: [],
+      newOrders: [],
+      newAlerts: [],
+      unmetRequests: [],
+      escalated: false,
+      escalationReason: '',
+    };
     const ai = new GoogleGenAI({ apiKey });
     const systemInstruction = buildAgentSystemInstruction(workingState, conversation);
     const contents = toGeminiContents(messages);
@@ -169,9 +171,10 @@ export async function handler(event) {
       escalationReason: workingState.escalationReason,
       engine: MODEL_NAME,
     });
+    });
   } catch (err) {
     return jsonResponse(502, {
-      error: err?.message || 'Gemini agent execution failed.',
+      error: 'Gemini could not complete this request with the configured keys.',
       fallbackRequired: true,
     });
   }
