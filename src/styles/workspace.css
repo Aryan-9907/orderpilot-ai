@@ -5,13 +5,14 @@
   --text: #08122e;
   --mute: #4d5d80;
   --line: #d3e0fb;
-  --acc: #1f6bff;
-  --acc2: #12c2ff;
+  /* Light-theme text colors meet WCAG AA's 4.5:1 contrast target on white surfaces. */
+  --acc: #1657cc;
+  --acc2: #08718f;
   --glow: rgba(31, 107, 255, 0.2);
   --shadow: 0 20px 50px -28px rgba(20, 70, 220, 0.4);
-  --ok: #0b8a5b;
-  --warn: #b25e00;
-  --bad: #c4165a;
+  --ok: #08734d;
+  --warn: #925000;
+  --bad: #b30d4d;
   --logo: url('/logo.png');
   color-scheme: light;
 }

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductImage from '../components/ProductImage';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 
 const MAX_PRODUCT_IMAGES = 5;
 // Keep image payloads small so seller workspace updates stay quick on slower connections.
@@ -81,6 +82,7 @@ export default function ProductsPage() {
 
   const [editingProduct, setEditingProduct] = useState(null); // null | 'new' | product
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const dialogRef = useRef(null);
   const [formError, setFormError] = useState('');
 
   const [formState, setFormState] = useState({
@@ -94,6 +96,15 @@ export default function ProductsPage() {
     imageUrls: [],
     variantsStr: '',
     deliveryAvailable: true,
+  });
+
+  useDialogAccessibility({
+    open: Boolean(editingProduct || deleteTarget),
+    dialogRef,
+    onClose: () => {
+      setEditingProduct(null);
+      setDeleteTarget(null);
+    },
   });
 
   const lowThreshold = storeData.settings.lowStockThreshold ?? 3;
@@ -395,6 +406,7 @@ export default function ProductsPage() {
           }}
         >
           <form
+            ref={dialogRef}
             className="card md"
             onSubmit={handleSaveProduct}
             role="dialog"
@@ -551,7 +563,14 @@ export default function ProductsPage() {
             if (e.target === e.currentTarget) setDeleteTarget(null);
           }}
         >
-          <div className="card md" role="alertdialog" aria-modal="true" aria-label="Delete product">
+          <div
+            ref={dialogRef}
+            className="card md"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Delete product"
+            tabIndex={-1}
+          >
             <h2>Delete {deleteTarget.name}?</h2>
             <p style={{ color: 'var(--mute)', margin: '0 0 16px' }}>
               The AI agent will stop offering this item immediately. Past orders are preserved.

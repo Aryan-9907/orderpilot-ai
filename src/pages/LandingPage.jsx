@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useStore } from '../context/StoreContext';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import '../styles/landing.css';
 
 const DEMO_QA = [
@@ -90,7 +91,13 @@ export default function LandingPage() {
   const mockRef = useRef(null);
   const pgRef = useRef(null);
   const demoChatRef = useRef(null);
-  const closeBtnRef = useRef(null);
+  const demoDialogRef = useRef(null);
+
+  useDialogAccessibility({
+    open: demoModalOpen,
+    dialogRef: demoDialogRef,
+    onClose: () => setDemoModalOpen(false),
+  });
 
   const goDashboardOrLogin = () => {
     if (user) {
@@ -295,16 +302,10 @@ export default function LandingPage() {
     }
   }, [demoMessages, isTyping]);
 
-  // Focus close button & Escape key handling for accessible modal
+  // Keep Escape available for the mobile menu while the demo dialog is closed.
   useEffect(() => {
-    if (demoModalOpen) {
-      closeBtnRef.current?.focus();
-    }
     const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setDemoModalOpen(false);
-        setMenuOpen(false);
-      }
+      if (e.key === 'Escape' && !demoModalOpen) setMenuOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -1047,12 +1048,14 @@ export default function LandingPage() {
 
       {/* Quick Demo Modal */}
       <div
+        ref={demoDialogRef}
         className={`dm ${demoModalOpen ? 'on' : ''}`}
         id="dm"
         role="dialog"
         aria-modal="true"
         aria-labelledby="demo-modal-title"
         aria-hidden={!demoModalOpen}
+        tabIndex={-1}
         onClick={(e) => {
           if (e.target === e.currentTarget) setDemoModalOpen(false);
         }}
@@ -1067,7 +1070,6 @@ export default function LandingPage() {
               <small>Live demo · talk to the AI</small>
             </div>
             <button
-              ref={closeBtnRef}
               type="button"
               className="x"
               onClick={() => setDemoModalOpen(false)}

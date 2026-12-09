@@ -15,6 +15,35 @@ afterEach(() => {
 });
 
 describe('Gemini endpoint authentication', () => {
+  it.each([
+    ['customer agent', agentHandler],
+    ['business assistant', assistantHandler],
+  ])('rejects unsupported HTTP methods for the %s endpoint', async (_name, handler) => {
+    const result = await handler({ httpMethod: 'GET', body: '' });
+
+    expect(result.statusCode).toBe(405);
+    expect(JSON.parse(result.body).error).toMatch(/Method not allowed/i);
+  });
+
+  it.each([
+    ['customer agent', agentHandler, '{', 400],
+    ['business assistant', assistantHandler, '{', 400],
+    ['customer agent', agentHandler, 'x'.repeat(256_001), 413],
+    ['business assistant', assistantHandler, 'x'.repeat(48_001), 413],
+  ])(
+    'rejects invalid or oversized payloads for the %s endpoint',
+    async (_name, handler, body, status) => {
+      process.env.GEMINI_API_KEY = 'test-gemini-key';
+      const fetch = vi.fn();
+      vi.stubGlobal('fetch', fetch);
+
+      const result = await handler({ httpMethod: 'POST', body });
+
+      expect(result.statusCode).toBe(status);
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  );
+
   it('rejects requests without a Firebase ID token before calling Firebase', async () => {
     process.env.VITE_FIREBASE_API_KEY = 'test-key';
     const fetch = vi.fn();

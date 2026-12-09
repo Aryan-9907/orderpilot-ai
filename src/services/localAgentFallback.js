@@ -80,7 +80,7 @@ function detectQuantity(text = '') {
     ten: 10,
   };
   const unitMatch = text.match(
-    /\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:pcs|pieces|units|hoodies|hoodie|tees|tee|t-shirts|t-shirt|shirts|shirt|trousers|jackets|jacket)\b/i
+    /\b(\d{1,3}|one|two|three|four|five|six|seven|eight|nine|ten)\s*(?:pcs|pieces|units|items?|products?|hoodies|hoodie|tees|tee|t-shirts|t-shirt|shirts|shirt|trousers|jackets|jacket)\b/i
   );
   if (unitMatch) {
     const n = wordQuantities[unitMatch[1].toLowerCase()] || Number(unitMatch[1]);
@@ -189,7 +189,7 @@ export function runLocalAgentTurn({ conversation = {}, storeState = {} }) {
     /\b(recipe|sooji|suji|halwa|cook|cooking|biryani|pasta|cake|ingredients|homework|python|javascript|math|equation|weather|cricket|politics|movie)\b/i;
   if (offTopicPattern.test(lower) && !recentProduct) {
     return {
-      replyText: `Thank you so much for reaching out! I’m only able to assist with ${workingState.settings.storeName || 'our store'}’s clothing catalogue, sizing, offers, and orders, so I can’t help with recipes or unrelated topics. Please let me know if you’d like to check out our hoodies, t-shirts, shirts, or cargo trousers!`,
+      replyText: `Thank you for reaching out! I’m only able to assist with products in ${workingState.settings.storeName || 'this store'}’s catalogue, store offers, delivery, and orders. I can’t help with unrelated topics such as recipes, but I’d be happy to answer a question about an item you’re interested in.`,
       products: [],
       toolsUsed: [],
       toolLogs: [],

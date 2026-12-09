@@ -37,6 +37,8 @@ The app is built with React and Vite, Firebase Authentication and Realtime Datab
 - 🔐 Firebase Authentication and per-seller Realtime Database rules
 - 📴 Browser cache and local policy-based inbox fallback
 - 🌙 Responsive workspace with light and dark themes
+- ⌨️ Keyboard-operable dialogs with focus trapping and focus restoration
+- 🎨 WCAG AA contrast checks for core light and dark theme text colors
 - 🧪 Unit and security-focused tests
 
 ---
@@ -65,6 +67,14 @@ Built for the PromptWars RU **Challenge 1: Build an AI Agent That Gets Things Do
 
 Gemini handles language and next-step decisions. Deterministic application tools validate stock, order transitions, and price floors before applying operations. The seller can take over at any time.
 
+### Chosen vertical and assumptions
+
+- **Vertical:** PromptWars RU Challenge 1, Autonomous Systems. The seller support workflow is the persona used to demonstrate an agent that plans, calls tools, applies verified changes, and escalates exceptions.
+- **Catalogue:** Sellers maintain their product names, categories, prices, stock, and policies. The agent uses that catalogue rather than assuming a particular product industry.
+- **Order safety:** The customer must provide required order details and explicitly confirm before the order tool can create an order. The seller configures valid delivery areas and discount limits.
+- **Channel scope:** Instagram and WhatsApp conversations are represented by a prototype inbox and mock notifications. The app does not connect to live Instagram or WhatsApp accounts or send messages to customers.
+- **Evaluation scope:** Demo records are synthetic. No claim is made that the prototype has reduced response times or increased sales; those outcomes require real channel integrations and seller trials.
+
 ## Problems Addressed and Prototype Evidence
 
 | Seller problem | OrderPilot behavior | Evidence in this project |
@@ -78,7 +88,7 @@ Gemini handles language and next-step decisions. Deterministic application tools
 
 ### Measured results
 
-- **60 automated tests pass across 9 test files** (`npm test`).
+- **74 automated tests pass across 12 test files** (`npm test`); coverage includes service workflows, endpoint input boundaries, database ownership rules, theme contrast, and the Vercel adapter.
 - **Production build succeeds** (`npm run build`).
 - Business outcomes such as response-time reduction, conversion lift, revenue, and customer satisfaction have **not been measured**. They require live channel integration and evaluation with real sellers.
 

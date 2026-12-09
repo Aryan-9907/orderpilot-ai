@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ThemeProvider } from './context/ThemeContext';
 import { StoreProvider, useStore } from './context/StoreContext';
 import Navbar from './components/Navbar';
+import { useDialogAccessibility } from './hooks/useDialogAccessibility';
 import './styles/workspace.css';
 
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -59,6 +60,12 @@ function AppShell() {
     toast,
   } = useStore();
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const resetDialogRef = useRef(null);
+  useDialogAccessibility({
+    open: resetModalOpen,
+    dialogRef: resetDialogRef,
+    onClose: () => setResetModalOpen(false),
+  });
   const syncStatusTone = getSyncStatusTone(syncStatus);
   useEffect(() => {
     if (route === 'workspace') {
@@ -66,16 +73,6 @@ function AppShell() {
     }
     return undefined;
   }, [activeTab, route]);
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setResetModalOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   const renderWorkspacePage = () => {
     switch (activeTab) {
@@ -164,7 +161,14 @@ function AppShell() {
             if (e.target === e.currentTarget) setResetModalOpen(false);
           }}
         >
-          <div className="card md" role="alertdialog" aria-modal="true" aria-label="Reset demo data">
+          <div
+            ref={resetDialogRef}
+            className="card md"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Reset demo data"
+            tabIndex={-1}
+          >
             <h2>Reset demo data?</h2>
             <p style={{ color: 'var(--mute)', margin: '0 0 16px' }}>
               This restores the original sample products, orders, WhatsApp alerts, and chats.

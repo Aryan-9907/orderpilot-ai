@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Archive, ChevronLeft, Plus, Send, Terminal } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { useDialogAccessibility } from '../hooks/useDialogAccessibility';
 import ProductImage from '../components/ProductImage';
 import { runSellerAgentTurn } from '../services/agentClient';
 
@@ -47,9 +48,16 @@ export default function InboxPage() {
   const [draftText, setDraftText] = useState('');
   const [sendAs, setSendAs] = useState('customer');
   const [newChatModal, setNewChatModal] = useState(false);
+  const newChatDialogRef = useRef(null);
   const [newName, setNewName] = useState('');
   const [newHandle, setNewHandle] = useState('');
   const [mobileShowChat, setMobileShowChat] = useState(false);
+
+  useDialogAccessibility({
+    open: newChatModal,
+    dialogRef: newChatDialogRef,
+    onClose: () => setNewChatModal(false),
+  });
   const logRef = useRef(null);
 
   const activeConv =
@@ -639,7 +647,14 @@ export default function InboxPage() {
             if (e.target === e.currentTarget) setNewChatModal(false);
           }}
         >
-          <form className="card md" onSubmit={createNewConversation} role="dialog" aria-modal="true" aria-label="Start new customer chat">
+          <form
+            ref={newChatDialogRef}
+            className="card md"
+            onSubmit={createNewConversation}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Start new customer chat"
+          >
             <h2>Start new customer DM</h2>
             <div className="fld">
               <label className="ws-label" htmlFor="new-cust-name">

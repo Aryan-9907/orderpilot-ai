@@ -5,8 +5,9 @@
   --text: #08122e;
   --mute: #4d5d80;
   --line: #d3e0fb;
-  --acc: #1f6bff;
-  --acc2: #12c2ff;
+  /* Keep light-theme accent text readable against the page and card surfaces. */
+  --acc: #1657cc;
+  --acc2: #08718f;
   --glow: rgba(31, 107, 255, 0.2);
   --shadow: 0 28px 70px -24px rgba(20, 70, 220, 0.38);
   --logo: url('/logo.png');
