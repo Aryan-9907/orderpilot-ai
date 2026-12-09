@@ -4,9 +4,8 @@ dist/
 .netlify/
 
 # Secrets & environment variables (NEVER commit)
-.env
-.env.local
-.env.*.local
+.env*
+!.env.example
 
 # Logs & OS files
 *.log
