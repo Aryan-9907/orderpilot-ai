@@ -1,22 +1,12 @@
 import { GoogleGenAI } from '@google/genai';
 import { authenticateGeminiRequest } from './_shared/auth.mjs';
 import { getGeminiApiKeys, withGeminiKeyFallback } from './_shared/geminiKeys.mjs';
+import { jsonResponse, parseJsonBody } from './_shared/http.mjs';
 
 const MODEL_NAME = 'gemini-3.8-flash';
 const MAX_BODY_BYTES = 48_000;
 const MAX_HISTORY_MESSAGES = 10;
 const MAX_MESSAGE_LENGTH = 1000;
-
-function jsonResponse(statusCode, payload) {
-  return {
-    statusCode,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-    },
-    body: JSON.stringify(payload),
-  };
-}
 
 function safeText(value, maxLength = 100) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -135,22 +125,11 @@ export async function handler(event) {
     return jsonResponse(405, { error: 'Method not allowed.' });
   }
 
-  const apiKeys = getGeminiApiKeys();
-  if (!apiKeys.length) {
-    return jsonResponse(503, { error: 'Gemini is not configured on the server.' });
+  const parsedRequest = parseJsonBody(event.body, MAX_BODY_BYTES);
+  if (parsedRequest.error) {
+    return jsonResponse(parsedRequest.statusCode, { error: parsedRequest.error });
   }
-
-  const bodyText = event.body || '';
-  if (Buffer.byteLength(bodyText, 'utf8') > MAX_BODY_BYTES) {
-    return jsonResponse(413, { error: 'Request is too large.' });
-  }
-
-  let body;
-  try {
-    body = JSON.parse(bodyText || '{}');
-  } catch {
-    return jsonResponse(400, { error: 'Invalid JSON request body.' });
-  }
+  const body = parsedRequest.body;
 
   const question = typeof body.question === 'string' ? body.question.trim() : '';
   if (!question) {
@@ -163,6 +142,11 @@ export async function handler(event) {
   const authentication = await authenticateGeminiRequest(event);
   if (!authentication.ok) {
     return jsonResponse(authentication.statusCode, { error: authentication.error });
+  }
+
+  const apiKeys = getGeminiApiKeys();
+  if (!apiKeys.length) {
+    return jsonResponse(503, { error: 'Gemini is not configured on the server.' });
   }
 
   const context = sanitizeContext(body.context);

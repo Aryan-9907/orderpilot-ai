@@ -6,20 +6,10 @@ import {
 } from '../../src/services/agentTools.js';
 import { authenticateGeminiRequest } from './_shared/auth.mjs';
 import { getGeminiApiKeys, withGeminiKeyFallback } from './_shared/geminiKeys.mjs';
+import { jsonResponse, parseJsonBody } from './_shared/http.mjs';
 
 const MODEL_NAME = 'gemini-3.8-flash';
 const MAX_TOOL_ROUNDS = 8;
-
-function jsonResponse(statusCode, payload) {
-  return {
-    statusCode,
-    headers: {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'no-store',
-    },
-    body: JSON.stringify(payload),
-  };
-}
 
 function deduplicateCards(cards = []) {
   const seen = new Set();
@@ -40,29 +30,15 @@ function toGeminiContents(messages = []) {
 }
 
 export async function handler(event) {
-  if (event.httpMethod && event.httpMethod !== 'POST') {
+  if (event.httpMethod !== 'POST') {
     return jsonResponse(405, { error: 'Method not allowed' });
   }
 
-  const apiKeys = getGeminiApiKeys();
-  if (!apiKeys.length) {
-    return jsonResponse(503, {
-      error: 'GEMINI_API_KEY is not configured on the server.',
-      fallbackRequired: true,
-    });
+  const parsedRequest = parseJsonBody(event.body, 256_000);
+  if (parsedRequest.error) {
+    return jsonResponse(parsedRequest.statusCode, { error: parsedRequest.error });
   }
-
-  const bodyText = event.body || '';
-  if (Buffer.byteLength(bodyText, 'utf8') > 256_000) {
-    return jsonResponse(413, { error: 'Request is too large.' });
-  }
-
-  let body;
-  try {
-    body = JSON.parse(bodyText || '{}');
-  } catch {
-    return jsonResponse(400, { error: 'Invalid JSON request body.' });
-  }
+  const body = parsedRequest.body;
 
   const { storeState = {} } = body;
   const suppliedConversation = body.conversation || {};
@@ -80,6 +56,14 @@ export async function handler(event) {
   const authentication = await authenticateGeminiRequest(event);
   if (!authentication.ok) {
     return jsonResponse(authentication.statusCode, { error: authentication.error });
+  }
+
+  const apiKeys = getGeminiApiKeys();
+  if (!apiKeys.length) {
+    return jsonResponse(503, {
+      error: 'GEMINI_API_KEY is not configured on the server.',
+      fallbackRequired: true,
+    });
   }
 
   try {

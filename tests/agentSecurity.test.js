@@ -19,15 +19,22 @@ describe('Gemini endpoint authentication', () => {
     ['customer agent', agentHandler],
     ['business assistant', assistantHandler],
   ])('rejects unsupported HTTP methods for the %s endpoint', async (_name, handler) => {
-    const result = await handler({ httpMethod: 'GET', body: '' });
+    const results = await Promise.all([
+      handler({ httpMethod: 'GET', body: '' }),
+      handler({ body: '' }),
+    ]);
 
-    expect(result.statusCode).toBe(405);
-    expect(JSON.parse(result.body).error).toMatch(/Method not allowed/i);
+    for (const result of results) {
+      expect(result.statusCode).toBe(405);
+      expect(JSON.parse(result.body).error).toMatch(/Method not allowed/i);
+    }
   });
 
   it.each([
     ['customer agent', agentHandler, '{', 400],
     ['business assistant', assistantHandler, '{', 400],
+    ['customer agent', agentHandler, 'null', 400],
+    ['business assistant', assistantHandler, '[]', 400],
     ['customer agent', agentHandler, 'x'.repeat(256_001), 413],
     ['business assistant', assistantHandler, 'x'.repeat(48_001), 413],
   ])(
@@ -43,6 +50,17 @@ describe('Gemini endpoint authentication', () => {
       expect(fetch).not.toHaveBeenCalled();
     }
   );
+
+  it.each([
+    ['customer agent', agentHandler, { conversation: { messages: [{ text: 'Hi' }] } }],
+    ['business assistant', assistantHandler, { question: 'How are sales?' }],
+  ])('does not reveal Gemini configuration to unauthenticated %s callers', async (_name, handler, body) => {
+    delete process.env.GEMINI_API_KEY;
+    const result = await handler({ httpMethod: 'POST', body: JSON.stringify(body) });
+
+    expect(result.statusCode).toBe(401);
+    expect(JSON.parse(result.body).error).toMatch(/Sign in is required/i);
+  });
 
   it('rejects requests without a Firebase ID token before calling Firebase', async () => {
     process.env.VITE_FIREBASE_API_KEY = 'test-key';

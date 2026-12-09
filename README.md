@@ -88,7 +88,7 @@ Gemini handles language and next-step decisions. Deterministic application tools
 
 ### Measured results
 
-- **74 automated tests pass across 12 test files** (`npm test`); coverage includes service workflows, endpoint input boundaries, database ownership rules, theme contrast, and the Vercel adapter.
+- **79 automated tests pass across 13 test files** (`npm test`); coverage includes service workflows, request payload minimization, endpoint input boundaries, database ownership rules, theme contrast, and the Vercel adapter.
 - **Production build succeeds** (`npm run build`).
 - Business outcomes such as response-time reduction, conversion lift, revenue, and customer satisfaction have **not been measured**. They require live channel integration and evaluation with real sellers.
 
@@ -178,7 +178,21 @@ npm test
 npm run build
 ```
 
-Tests cover catalogue lookup, pricing policy, inventory and order workflows, analytics, local-agent fallback, seller-cache persistence, Gemini tool execution, key failover, and endpoint authentication/security.
+The Vitest suite contains 79 tests across these 13 files:
+
+- `agentClient.test.js` — verifies uploaded product photos stay out of AI request payloads and remain in local state.
+- `agentSecurity.test.js` — method restrictions, invalid/oversized bodies, authentication ordering, Firebase token checks, and per-user rate limits.
+- `agentTools.test.js` — catalogue-scoped prompting, all agent tools, discounts, confirmed orders, escalation, and Gemini fallback behavior.
+- `analyticsService.test.js` — date-window calculations, privacy-safe assistant context, product rankings, and empty seller setup.
+- `catalog.test.js` — catalogue search, variant stock, recommendations, prices, and delivery regions.
+- `databaseRules.test.js` — authenticated UID ownership and no public root access.
+- `geminiKeys.test.js` — server-only key selection and fallback behavior.
+- `localAgentFallback.test.js` — offline replies, policies, order intent, and safe escalation.
+- `orderWorkflow.test.js` — order validation, stock transitions, price floors, and confirmation requirements.
+- `policy.test.js` — discount policy, customer acceptance, and minimum-price enforcement.
+- `sellerStorage.test.js` — browser cache read/write and invalid data handling.
+- `themeContrast.test.js` — WCAG AA contrast for core text and status colors in light/dark themes.
+- `vercelAdapter.test.js` — request and response adaptation for Vercel Functions.
 
 ---
 

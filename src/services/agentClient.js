@@ -28,6 +28,38 @@ function compactOrdersForAgent(orders = []) {
   return [{ id: `ORD-${latestOrderNumber}` }, ...recentOrders.slice(0, 100)];
 }
 
+function compactProductsForAgent(products = []) {
+  return products.map((product) =>
+    Object.fromEntries(
+      Object.entries(product).filter(([key]) => key !== 'imageUrl' && key !== 'imageUrls')
+    )
+  );
+}
+
+function restoreLocalProductImages(result, localProducts = []) {
+  const imagesById = new Map(
+    localProducts.map((product) => [
+      product.id,
+      {
+        imageUrl: product.imageUrls?.[0] || product.imageUrl || '',
+        imageUrls: product.imageUrls || (product.imageUrl ? [product.imageUrl] : []),
+      },
+    ])
+  );
+  const restoreImages = (product) => {
+    const images = imagesById.get(product.id);
+    return images ? { ...product, ...images } : product;
+  };
+
+  return {
+    ...result,
+    products: Array.isArray(result.products) ? result.products.map(restoreImages) : [],
+    updatedProducts: Array.isArray(result.updatedProducts)
+      ? result.updatedProducts.map(restoreImages)
+      : result.updatedProducts,
+  };
+}
+
 export async function runSellerAgentTurn({ conversation, storeState, authToken, onStep }) {
   if (!authToken) {
     const fallbackReason = 'Sign in with Google to use Gemini; demo chats use the offline policy engine.';
@@ -63,7 +95,8 @@ export async function runSellerAgentTurn({ conversation, storeState, authToken, 
           conversation: { ...conversation, messages: recentMessages },
           storeState: {
             settings: storeState.settings,
-            products: storeState.products,
+            // Image data stays in the browser; the agent only needs catalogue facts.
+            products: compactProductsForAgent(storeState.products),
             orders: compactOrdersForAgent(storeState.orders),
             whatsappAlerts: [],
           },
@@ -77,7 +110,7 @@ export async function runSellerAgentTurn({ conversation, storeState, authToken, 
       if (typeof data?.replyText !== 'string') {
         throw new Error('Gemini returned an invalid response.');
       }
-      return data;
+      return restoreLocalProductImages(data, storeState.products);
     } finally {
       clearTimeout(timeoutId);
     }

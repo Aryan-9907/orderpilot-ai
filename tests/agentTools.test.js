@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_STORE_SETTINGS,
   INITIAL_CONVERSATIONS,
@@ -507,18 +507,30 @@ describe('Gemini Agent 9-Tool Executor & Stage 3 Scenarios', () => {
 
   it('Netlify agent function gracefully signals fallbackRequired when GEMINI_API_KEY is unset', async () => {
     const prevKey = process.env.GEMINI_API_KEY;
+    const prevFirebaseKey = process.env.VITE_FIREBASE_API_KEY;
     delete process.env.GEMINI_API_KEY;
+    process.env.VITE_FIREBASE_API_KEY = 'test-firebase-key';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ users: [{ localId: 'no-gemini-key-test' }] })))
+    );
 
-    const res = await netlifyAgentHandler({
-      httpMethod: 'POST',
-      body: JSON.stringify({
-        conversation: { id: 'c1', messages: [{ sender: 'customer', text: 'Hi' }] },
-        storeState: makeStoreState(),
-      }),
-    });
-
-    if (prevKey !== undefined) {
-      process.env.GEMINI_API_KEY = prevKey;
+    let res;
+    try {
+      res = await netlifyAgentHandler({
+        httpMethod: 'POST',
+        headers: { authorization: 'Bearer test-id-token' },
+        body: JSON.stringify({
+          conversation: { id: 'c1', messages: [{ sender: 'customer', text: 'Hi' }] },
+          storeState: makeStoreState(),
+        }),
+      });
+    } finally {
+      vi.unstubAllGlobals();
+      if (prevKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevKey;
+      if (prevFirebaseKey === undefined) delete process.env.VITE_FIREBASE_API_KEY;
+      else process.env.VITE_FIREBASE_API_KEY = prevFirebaseKey;
     }
 
     expect(res.statusCode).toBe(503);
