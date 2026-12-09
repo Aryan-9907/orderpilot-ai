@@ -1,0 +1,14 @@
+# Dependencies & build output
+node_modules/
+dist/
+.netlify/
+
+# Secrets & environment variables (NEVER commit)
+.env
+.env.local
+.env.*.local
+
+# Logs & OS files
+*.log
+.DS_Store
+coverage/
