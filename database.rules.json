@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "sellers": {
+      "$sellerId": {
+        ".read": "auth != null && auth.uid === $sellerId",
+        ".write": "auth != null && auth.uid === $sellerId"
+      }
+    }
+  }
+}

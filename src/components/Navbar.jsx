@@ -179,7 +179,7 @@ export default function Navbar() {
                 type="button"
                 className="btn sm"
                 onClick={() => setRoute('login')}
-                title="Sign in with Google to save to Firestore"
+                title="Sign in with Google to save to Firebase Realtime Database"
               >
                 <LogIn className="i" style={{ width: 15, height: 15 }} aria-hidden="true" />
                 <span className="hidden sm:inline">Login</span>

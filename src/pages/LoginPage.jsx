@@ -55,7 +55,7 @@ export default function LoginPage() {
 
         <p style={{ color: 'var(--mute)', fontSize: 14.5, margin: '8px 0 18px' }}>
           Sign in with Google or email to save your own products, orders, customer conversations,
-          and discount rules in Cloud Firestore.
+          and discount rules in Firebase Realtime Database.
         </p>
 
         <div
@@ -72,7 +72,7 @@ export default function LoginPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Shield className="i" style={{ color: 'var(--acc)' }} aria-hidden="true" />
-            <span>Each signed-in account gets an isolated seller store in Firestore.</span>
+            <span>Each signed-in account gets an isolated seller store in Realtime Database.</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <CheckCircle2 className="i" style={{ color: 'var(--ok)' }} aria-hidden="true" />

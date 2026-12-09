@@ -4,29 +4,6 @@ import { useStore } from '../context/StoreContext';
 import ProductImage from '../components/ProductImage';
 import { runSellerAgentTurn } from '../services/agentClient';
 
-const SCENARIO_BUTTONS = [
-  {
-    label: 'Scenario 1a: Blue Hoodie (L) + Raipur',
-    text: 'Hi! Is the Cobalt Blue Oversized Hoodie available in size L? Can you deliver to Raipur?',
-  },
-  {
-    label: 'Scenario 1b: Confirm Order',
-    text: 'Yes confirm! Rohan Sharma, @rohan.streetwear, 45 Civil Lines, Raipur',
-  },
-  {
-    label: 'Scenario 2: Red Hoodie XL (Out of Stock)',
-    text: 'Do you have the Crimson Red Oversized Hoodie in XL?',
-  },
-  {
-    label: 'Scenario 3a: Ask 40% Off',
-    text: 'Can I get 40% discount on the Midnight Black Boxy Hoodie?',
-  },
-  {
-    label: 'Scenario 3b: Bulk 10 Tees (Escalate)',
-    text: 'Need 10 Sage Green Heavyweight T-Shirts for our college fest with custom discount',
-  },
-];
-
 function initials(name = '') {
   return name
     .split(/\s+/)
@@ -593,20 +570,6 @@ export default function InboxPage() {
                     <span>OrderPilot AI running store tools…</span>
                   </div>
                 )}
-              </div>
-
-              {/* Quick-Test Scenario Buttons (Scenarios 1, 2, 3) */}
-              <div className="chips" aria-label="Quick test scenarios">
-                {SCENARIO_BUTTONS.map((sc) => (
-                  <button
-                    key={sc.label}
-                    type="button"
-                    disabled={isAgentThinking || isDealClosed}
-                    onClick={() => handleSend(sc.text, 'customer')}
-                  >
-                    {sc.label}
-                  </button>
-                ))}
               </div>
 
               {/* Composer */}

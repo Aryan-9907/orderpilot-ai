@@ -38,10 +38,10 @@ const VIEW_META = {
 };
 
 function getSyncStatusTone(status) {
-  if (status === 'Firebase Synced') return 'ok';
+  if (status === 'Realtime Database Synced') return 'ok';
   if (status === 'Save Failed') return 'bad';
   if (
-    ['Demo Mode', 'Saving...', 'Syncing Firestore...', 'Saving local changes...'].includes(status)
+    ['Demo Mode', 'Saving...', 'Syncing Realtime Database...', 'Saving local changes...'].includes(status)
   ) {
     return 'info';
   }
@@ -142,7 +142,7 @@ function AppShell() {
             <span>
               {mode === 'demo'
                 ? `${storeData.settings.storeName} sample data, saved in this browser`
-                : `Connected to Firestore · ${storeData.settings.storeName}`}
+                : `Connected to Realtime Database · ${storeData.settings.storeName}`}
             </span>
             {mode === 'demo' && (
               <button

@@ -202,16 +202,16 @@ export function StoreProvider({ children }) {
 
     const initializeFirebase = async () => {
       try {
-        const [config, authSdk, firestoreSdk] = await Promise.all([
+        const [config, authSdk, databaseSdk] = await Promise.all([
           import('../firebase/config'),
           import('firebase/auth'),
-          import('firebase/firestore'),
+          import('firebase/database'),
         ]);
         if (!active) return;
 
-        const api = { ...config, ...authSdk, ...firestoreSdk };
+        const api = { ...config, ...authSdk, ...databaseSdk };
         firebaseApiRef.current = api;
-        if (!api.auth || !api.db || !api.googleProvider) {
+        if (!api.auth || !api.database || !api.googleProvider) {
           setAuthLoading(false);
           return;
         }
@@ -222,20 +222,20 @@ export function StoreProvider({ children }) {
           if (firebaseUser) {
             const cachedSeller = readSellerCache(firebaseUser.uid);
             try {
-              setSyncStatus('Syncing Firestore...');
-              const sellerRef = api.doc(api.db, 'sellers', firebaseUser.uid);
-              const snap = await api.getDoc(sellerRef);
+              setSyncStatus('Syncing Realtime Database...');
+              const sellerRef = api.ref(api.database, `sellers/${firebaseUser.uid}`);
+              const snap = await api.get(sellerRef);
               if (!active) return;
 
               if (cachedSeller?.pendingSync || (!snap.exists() && cachedSeller)) {
                 setStoreData(cachedSeller.data);
                 setMode('seller');
                 setSyncStatus('Saving local changes...');
-                await api.setDoc(sellerRef, cachedSeller.data, { merge: true });
+                await api.set(sellerRef, cachedSeller.data);
                 if (!active) return;
                 writeSellerCache(firebaseUser.uid, cachedSeller.data, false);
               } else if (snap.exists()) {
-                const remoteData = normalizeSellerData(snap.data());
+                const remoteData = normalizeSellerData(snap.val());
                 setStoreData(remoteData);
                 writeSellerCache(firebaseUser.uid, remoteData, false);
               } else {
@@ -243,12 +243,12 @@ export function StoreProvider({ children }) {
                 setStoreData(emptyStore);
                 setMode('seller');
                 writeSellerCache(firebaseUser.uid, emptyStore, true);
-                await api.setDoc(sellerRef, emptyStore);
+                await api.set(sellerRef, emptyStore);
                 if (!active) return;
                 writeSellerCache(firebaseUser.uid, emptyStore, false);
               }
               setMode('seller');
-              setSyncStatus('Firebase Synced');
+              setSyncStatus('Realtime Database Synced');
             } catch {
               if (active) {
                 const fallbackData =
@@ -258,8 +258,8 @@ export function StoreProvider({ children }) {
                 setMode('seller');
                 setAuthError(
                   savedLocally
-                    ? 'Firestore is unavailable. Your seller data is saved in this browser only.'
-                    : 'Firestore and browser storage are unavailable. Changes may not survive a refresh.'
+                    ? 'Realtime Database is unavailable. Your seller data is saved in this browser only.'
+                    : 'Realtime Database and browser storage are unavailable. Changes may not survive a refresh.'
                 );
                 setSyncStatus(savedLocally ? 'Saved Locally' : 'Save Failed');
               }
@@ -292,7 +292,7 @@ export function StoreProvider({ children }) {
 
       const savedLocally = writeSellerCache(uid, nextData, true);
       const api = firebaseApiRef.current;
-      if (!api?.db) {
+      if (!api?.database) {
         setSyncStatus(savedLocally ? 'Saved Locally' : 'Save Failed');
         return;
       }
@@ -301,11 +301,11 @@ export function StoreProvider({ children }) {
       setSyncStatus('Saving...');
       const write = sellerWriteQueueRef.current
         .catch(() => {})
-        .then(() => api.setDoc(api.doc(api.db, 'sellers', uid), nextData, { merge: true }))
+        .then(() => api.set(api.ref(api.database, `sellers/${uid}`), nextData))
         .then(() => {
           if (sequence !== sellerWriteSequenceRef.current) return;
           writeSellerCache(uid, nextData, false);
-          setSyncStatus('Firebase Synced');
+          setSyncStatus('Realtime Database Synced');
         })
         .catch(() => {
           if (sequence === sellerWriteSequenceRef.current) {

@@ -51,6 +51,24 @@ describe('Gemini endpoint authentication', () => {
     });
   });
 
+  it('rejects malformed Firebase user IDs as unauthorized', async () => {
+    process.env.VITE_FIREBASE_API_KEY = 'test-key';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ users: [{ localId: 123 }] })))
+    );
+
+    const result = await authenticateGeminiRequest({
+      headers: { authorization: 'Bearer test-token' },
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      statusCode: 401,
+      error: 'Your sign-in could not be verified.',
+    });
+  });
+
   it('rejects unauthenticated customer-agent requests before calling Gemini', async () => {
     process.env.GEMINI_API_KEY = 'test-gemini-key';
     const result = await agentHandler({

@@ -91,10 +91,11 @@ export async function authenticateGeminiRequest(event) {
   }
 
   const uid = payload?.users?.[0]?.localId;
-  if (typeof uid !== 'string' || !uid || !allowRequest(uid)) {
-    return uid
-      ? { ok: false, statusCode: 429, error: 'Gemini request limit reached. Try again shortly.' }
-      : { ok: false, statusCode: 401, error: 'Your sign-in could not be verified.' };
+  if (typeof uid !== 'string' || !uid) {
+    return { ok: false, statusCode: 401, error: 'Your sign-in could not be verified.' };
+  }
+  if (!allowRequest(uid)) {
+    return { ok: false, statusCode: 429, error: 'Gemini request limit reached. Try again shortly.' };
   }
 
   return { ok: true, uid };

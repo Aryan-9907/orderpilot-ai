@@ -4,7 +4,7 @@ import { useStore } from '../context/StoreContext';
 import ProductImage from '../components/ProductImage';
 
 const MAX_PRODUCT_IMAGES = 5;
-// Keep inline images small because the seller catalogue is written as one Firestore document.
+// Keep image payloads small so seller workspace updates stay quick on slower connections.
 const MAX_COMPRESSED_IMAGE_BYTES = 80 * 1024;
 
 function fileAsDataUrl(file) {
