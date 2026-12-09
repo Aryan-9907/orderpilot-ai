@@ -41,7 +41,7 @@ export default function AssistantPage() {
     const timeoutId = setTimeout(() => controller.abort(), 20_000);
     try {
       const idToken = await user.getIdToken();
-      const response = await fetch('/.netlify/functions/assistant', {
+      const response = await fetch('/api/assistant', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

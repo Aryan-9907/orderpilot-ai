@@ -172,6 +172,20 @@ Tests cover catalogue lookup, pricing policy, inventory and order workflows, ana
 
 ---
 
+## Deploy to Vercel
+
+The Vercel Functions in `api/` expose `/api/agent` and `/api/assistant`, adapting requests to the shared Gemini handlers in `netlify/functions/`. Seller data remains in Firebase Realtime Database; it is not copied to Vercel.
+
+1. Import `Aryan-9907/orderpilot-ai` into Vercel and use the project root.
+2. Use `npm run build` as the build command and `dist` as the output directory.
+3. Add the `VITE_FIREBASE_*` variables from `.env.example` to the Vercel project's Production environment.
+4. Add `GEMINI_API_KEY` and optional `GEMINI_API_KEY_FALLBACK` as server environment variables. Never add `VITE_` to Gemini keys.
+5. Deploy and confirm the build completes. Environment-variable changes require a new deployment.
+
+For CLI deployment, install/log in to Vercel and link this repo with `vercel link`. Keep `.env` local; use `vercel env add` for secret values or import only through a trusted local CLI session.
+
+---
+
 ## 🔐 Security Notes
 
 - Firebase ID tokens are verified by server functions before Gemini is called.
@@ -195,6 +209,7 @@ src/
 ├── services/         Agent tools, policy, catalogue, orders, and analytics
 └── styles/           Landing and workspace styles
 netlify/functions/    Authenticated Gemini endpoints
+api/                 Vercel routes adapting the shared Gemini endpoints
 tests/                Unit and security tests
 docs/screenshots/     README screenshots captured from the app
 database.rules.json   Per-seller Realtime Database access rules

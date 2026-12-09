@@ -52,7 +52,7 @@ export async function runSellerAgentTurn({ conversation, storeState, authToken, 
     const timeoutId = setTimeout(() => controller.abort(), 14000);
 
     try {
-      const response = await fetch('/.netlify/functions/agent', {
+      const response = await fetch('/api/agent', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
