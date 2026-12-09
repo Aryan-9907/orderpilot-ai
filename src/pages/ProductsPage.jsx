@@ -3,6 +3,39 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import ProductImage from '../components/ProductImage';
 
+const MAX_PRODUCT_IMAGES = 5;
+// Keep inline images small because the seller catalogue is written as one Firestore document.
+const MAX_COMPRESSED_IMAGE_BYTES = 80 * 1024;
+
+function fileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function compressProductImage(file) {
+  const source = await fileAsDataUrl(file);
+  const image = new Image();
+  image.src = source;
+  await new Promise((resolve, reject) => {
+    image.onload = resolve;
+    image.onerror = () => reject(new Error(`Could not open ${file.name}.`));
+  });
+  const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.78, 0.66, 0.54, 0.42]) {
+    const compressed = canvas.toDataURL('image/jpeg', quality);
+    if (compressed.length * 0.75 <= MAX_COMPRESSED_IMAGE_BYTES) return compressed;
+  }
+  throw new Error(`${file.name} is too large to store. Choose a smaller image.`);
+}
+
 function totalProductStock(product) {
   return (product.variants || []).reduce((sum, v) => sum + Number(v.stock || 0), 0);
 }
@@ -58,6 +91,7 @@ export default function ProductsPage() {
     marketPriceInr: '',
     minSellingPriceInr: '',
     imageUrl: '',
+    imageUrls: [],
     variantsStr: '',
     deliveryAvailable: true,
   });
@@ -85,6 +119,7 @@ export default function ProductsPage() {
       marketPriceInr: '1699',
       minSellingPriceInr: '1149',
       imageUrl: '',
+      imageUrls: [],
       variantsStr: 'Black/S:4, Black/M:6, Black/L:5, Black/XL:3',
       deliveryAvailable: true,
     });
@@ -101,10 +136,33 @@ export default function ProductsPage() {
       marketPriceInr: String(product.marketPriceInr ?? product.priceInr),
       minSellingPriceInr: String(product.minSellingPriceInr ?? product.priceInr),
       imageUrl: product.imageUrl || '',
+      imageUrls: product.imageUrls?.length ? product.imageUrls : (product.imageUrl ? [product.imageUrl] : []),
       variantsStr: variantsToInputString(product.variants),
       deliveryAvailable: product.deliveryAvailable !== false,
     });
     setEditingProduct(product);
+  };
+
+  const handleImageUpload = async (event) => {
+    const files = [...(event.target.files || [])];
+    event.target.value = '';
+    if (!files.length) return;
+    const remaining = MAX_PRODUCT_IMAGES - formState.imageUrls.length;
+    if (files.length > remaining) {
+      setFormError(`Choose up to ${MAX_PRODUCT_IMAGES} images total. ${remaining} slot${remaining === 1 ? '' : 's'} remaining.`);
+      return;
+    }
+    if (files.some((file) => !file.type.startsWith('image/'))) {
+      setFormError('Choose image files only.');
+      return;
+    }
+    try {
+      const uploads = await Promise.all(files.map(compressProductImage));
+      setFormError('');
+      setFormState((state) => ({ ...state, imageUrls: [...state.imageUrls, ...uploads] }));
+    } catch (error) {
+      setFormError(error.message || 'Could not process one of the selected images.');
+    }
   };
 
   const handleSaveProduct = (e) => {
@@ -138,6 +196,9 @@ export default function ProductsPage() {
     }
 
     const isNew = editingProduct === 'new';
+    const hostedImage = formState.imageUrl.trim();
+    const productImages = [...formState.imageUrls];
+    if (hostedImage && !productImages.includes(hostedImage)) productImages.unshift(hostedImage);
     const nextProduct = {
       id: isNew ? `prod-${Date.now()}` : editingProduct.id,
       name,
@@ -146,7 +207,8 @@ export default function ProductsPage() {
       priceInr: Math.round(price),
       marketPriceInr: Math.round(marketPrice),
       minSellingPriceInr: Math.round(minSellingPrice),
-      imageUrl: formState.imageUrl.trim(),
+      imageUrl: hostedImage || productImages[0] || '',
+      imageUrls: productImages,
       accentHex: isNew ? '#1f6bff' : editingProduct.accentHex || '#1f6bff',
       deliveryAvailable: formState.deliveryAvailable,
       variants: parsed,
@@ -246,11 +308,12 @@ export default function ProductsPage() {
               <article key={product.id} className="card pc">
                 <div className="pt">
                   <ProductImage
-                    src={product.imageUrl}
+                    src={product.imageUrls?.[0] || product.imageUrl}
                     alt={product.name}
                     accentHex={product.accentHex}
                     className="h-full w-full"
                   />
+                  {(product.imageUrls?.length || 0) > 1 && <span className="product-image-count">+{product.imageUrls.length - 1} photos</span>}
                 </div>
 
                 <div className="pb">
@@ -442,16 +505,17 @@ export default function ProductsPage() {
             </div>
 
             <div className="fld">
-              <label className="ws-label" htmlFor="prod-img">
-                Cloth Image URL (optional)
-              </label>
-              <input
-                id="prod-img"
-                className="ws-input"
-                value={formState.imageUrl}
-                onChange={(e) => setFormState((s) => ({ ...s, imageUrl: e.target.value }))}
-                placeholder="https://…"
-              />
+              <label className="ws-label" htmlFor="prod-img">Product photos (up to {MAX_PRODUCT_IMAGES})</label>
+              <input id="prod-img" className="ws-input" type="file" accept="image/*" multiple onChange={handleImageUpload} disabled={formState.imageUrls.length >= MAX_PRODUCT_IMAGES} />
+              <small>Images are resized and compressed before saving. You can also add a hosted image URL below.</small>
+              {formState.imageUrls.length > 0 && <div className="product-image-previews">
+                {formState.imageUrls.map((src, index) => <div className="product-image-preview" key={`${index}-${src.slice(0, 24)}`}>
+                  <img src={src} alt={`Product photo ${index + 1}`} />
+                  <button type="button" className="btn sm d" aria-label={`Remove photo ${index + 1}`} onClick={() => setFormState((state) => ({ ...state, imageUrls: state.imageUrls.filter((_, i) => i !== index) }))}>Remove</button>
+                </div>)}
+              </div>}
+              <label className="ws-label" htmlFor="prod-img-url">Hosted image URL (optional)</label>
+              <input id="prod-img-url" className="ws-input" value={formState.imageUrl} onChange={(e) => setFormState((s) => ({ ...s, imageUrl: e.target.value }))} placeholder="https://…" />
             </div>
 
             <div className="fld">

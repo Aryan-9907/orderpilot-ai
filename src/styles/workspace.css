@@ -423,6 +423,43 @@
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
 }
 
+.sales-chart-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 4px 0 12px;
+}
+
+.sales-chart-summary > div {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surf2);
+}
+
+.sales-chart-summary small,
+.sales-chart-summary b { display: block; }
+.sales-chart-summary small { color: var(--mute); font-size: 11px; }
+.sales-chart-summary b { font-size: clamp(15px, 2vw, 20px); overflow-wrap: anywhere; }
+.chart-note { margin: 0 0 4px; color: var(--mute); font-size: 12px; }
+.sv { display: block; min-height: 170px; overflow: visible; }
+.sales-day-values { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+.sales-day-values > div { min-width: 0; text-align: center; }
+.sales-day-values small, .sales-day-values b { display: block; }
+.sales-day-values small { color: var(--mute); font-size: 10px; }
+.sales-day-values b { font-size: clamp(9px, 1.2vw, 12px); overflow-wrap: anywhere; }
+
+.order-status-chart { display: grid; gap: 16px; width: 100%; padding: 8px 2px; }
+.status-chart-row { display: grid; gap: 7px; }
+.status-chart-label { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; }
+.status-chart-label span { display: flex; align-items: center; gap: 8px; }
+.status-chart-label i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.status-chart-label b { white-space: nowrap; }
+.status-chart-label small { color: var(--mute); font-weight: 400; }
+.status-chart-track { height: 12px; overflow: hidden; border-radius: 999px; background: var(--surf2); }
+.status-chart-track i { display: block; height: 100%; min-width: 0; border-radius: inherit; transition: width .3s ease; }
+
 .k small {
   color: var(--mute);
   font-size: 13px;
@@ -723,6 +760,21 @@
   overflow: hidden;
   background: var(--surf2);
 }
+
+.product-image-count {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(8, 18, 46, .78);
+  color: #fff;
+  font-size: 11px;
+}
+
+.product-image-previews { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.product-image-preview { display: grid; gap: 5px; justify-items: start; }
+.product-image-preview img { width: 68px; height: 68px; object-fit: cover; border-radius: 9px; border: 1px solid var(--line); }
 
 .pb {
   padding: 0 18px 18px;
@@ -1411,6 +1463,15 @@
   max-height: 92vh;
   overflow: auto;
   animation: opIn 0.3s both;
+}
+
+.md[role='dialog'] { max-height: min(90vh, 900px); overflow: auto; overscroll-behavior: contain; }
+
+@media (max-width: 560px) {
+  .sales-chart-summary { gap: 6px; }
+  .sales-chart-summary > div { padding: 8px; }
+  .sales-day-values { gap: 1px; }
+  .status-chart-label { font-size: 12px; }
 }
 
 .log-item {

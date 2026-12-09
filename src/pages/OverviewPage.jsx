@@ -143,14 +143,22 @@ export default function OverviewPage() {
     labels.push(new Date(startMs).toLocaleDateString('en-IN', { weekday: 'short' }));
   }
 
-  const hasChartSales = days.some((v) => v > 0);
+  const totalSevenDaySales = days.reduce((sum, value) => sum + value, 0);
+  const bestDaySales = Math.max(...days, 0);
+  const chartStart = new Date();
+  chartStart.setHours(0, 0, 0, 0);
+  chartStart.setDate(chartStart.getDate() - 6);
+  const chartOrderCount = orders.filter((order) => {
+    const timestamp = Date.parse(order.createdAt || '');
+    return order.status !== 'Cancelled' && Number.isFinite(timestamp) && timestamp >= chartStart.getTime();
+  }).length;
   const W = 600;
   const H = 190;
   const maxDay = Math.max(...days, 1);
-  const pts = days.map((y, i) => [30 + (i * (W - 60)) / 6, H - 34 - (y / maxDay) * (H - 70)]);
+  const pts = days.map((y, i) => [58 + (i * (W - 82)) / 6, H - 34 - (y / maxDay) * (H - 70)]);
   const linePath = pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
 
-  // Donut status slices
+  // Keep status colors and labels consistent across the distribution chart.
   const statusSlices = [
     ['Confirmed', 'Confirmed', '#1f6bff'],
     ['Processing', 'Processing', '#06a9cf'],
@@ -159,9 +167,6 @@ export default function OverviewPage() {
     ['Cancelled', 'Cancelled', '#ff3d86'],
   ];
   const totalOrdersCount = orders.length;
-  const circumference = 2 * Math.PI * 40;
-  let offset = 0;
-
   const topProducts = insights.topSellingProducts.slice(0, 5);
   const maxUnits = topProducts[0]?.unitsSold || 1;
 
@@ -190,9 +195,21 @@ export default function OverviewPage() {
           <h2>
             Sales overview <span className="bd mut">last 7 days</span>
           </h2>
-          {!hasChartSales ? (
-            <div className="empty">No sales recorded in the last 7 days.</div>
-          ) : (
+          <div className="sales-chart-summary">
+            <div>
+              <small>Revenue this week</small>
+              <b>₹{totalSevenDaySales.toLocaleString('en-IN')}</b>
+            </div>
+            <div>
+              <small>Best day</small>
+              <b>₹{bestDaySales.toLocaleString('en-IN')}</b>
+            </div>
+            <div>
+              <small>Orders</small>
+              <b>{chartOrderCount}</b>
+            </div>
+          </div>
+          {totalSevenDaySales === 0 && <p className="chart-note">No sales recorded in the last 7 days. Daily values are shown as ₹0.</p>}
             <svg
               className="sv"
               viewBox={`0 0 ${W} ${H}`}
@@ -206,6 +223,18 @@ export default function OverviewPage() {
                   <stop offset="1" stopColor="var(--acc)" stopOpacity="0" />
                 </linearGradient>
               </defs>
+              {[0, 1, 2, 3].map((row) => {
+                const y = 18 + row * 42;
+                const value = Math.round((maxDay * (3 - row)) / 3);
+                return (
+                  <g key={row}>
+                    <line x1="45" x2={W - 20} y1={y} y2={y} stroke="var(--line)" strokeDasharray="4 5" />
+                    <text x="38" y={y + 4} textAnchor="end" fontSize="10" fill="var(--mute)">
+                      ₹{value.toLocaleString('en-IN')}
+                    </text>
+                  </g>
+                );
+              })}
               <path
                 d={`${linePath} L${pts[6][0]} ${H - 34} L${pts[0][0]} ${H - 34}Z`}
                 fill="url(#op-lg)"
@@ -244,7 +273,14 @@ export default function OverviewPage() {
                 </g>
               ))}
             </svg>
-          )}
+            <div className="sales-day-values">
+              {days.map((value, index) => (
+                <div key={`${labels[index]}-${index}`}>
+                  <small>{labels[index]}</small>
+                  <b>₹{value.toLocaleString('en-IN')}</b>
+                </div>
+              ))}
+            </div>
         </div>
 
         <div className="card">
@@ -252,46 +288,22 @@ export default function OverviewPage() {
           {totalOrdersCount === 0 ? (
             <div className="empty">No orders yet</div>
           ) : (
-            <div className="dg">
-              <svg
-                viewBox="0 0 100 100"
-                width="130"
-                height="130"
-                role="img"
-                aria-label="Order status distribution"
-                style={{ transform: 'rotate(-90deg)' }}
-              >
-                {statusSlices.map(([statusKey, , color]) => {
-                  const count = orders.filter((o) => o.status === statusKey).length;
-                  const len = (count / totalOrdersCount) * circumference;
-                  const seg = (
-                    <circle
-                      key={statusKey}
-                      cx="50"
-                      cy="50"
-                      r="40"
-                      fill="none"
-                      stroke={color}
-                      strokeWidth="14"
-                      strokeDasharray={`${len} ${circumference - len}`}
-                      strokeDashoffset={-offset}
-                    />
-                  );
-                  offset += len;
-                  return seg;
-                })}
-              </svg>
-              <div className="lg">
-                {statusSlices.map(([statusKey, label, color]) => {
-                  const count = orders.filter((o) => o.status === statusKey).length;
-                  return (
-                    <div key={statusKey}>
-                      <i style={{ background: color }} />
-                      {label}: <b>{count}</b>
+            <div className="order-status-chart" role="img" aria-label={`Order status breakdown across ${totalOrdersCount} orders`}>
+              {statusSlices.map(([statusKey, label, color]) => {
+                const count = orders.filter((o) => o.status === statusKey).length;
+                const percent = (count / totalOrdersCount) * 100;
+                return (
+                  <div className="status-chart-row" key={statusKey}>
+                    <div className="status-chart-label">
+                      <span><i style={{ background: color }} />{label}</span>
+                      <b>{count} <small>({Math.round(percent)}%)</small></b>
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="status-chart-track">
+                      <i style={{ width: `${percent}%`, background: color }} />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
