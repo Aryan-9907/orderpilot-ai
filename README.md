@@ -33,6 +33,8 @@ Never paste API keys into source files, commits, or chat. If a key has been shar
    ```
 
    The rules allow each signed-in seller to read and write only `sellers/{their-auth-uid}`. New accounts start empty; create products and campaigns yourself. Demo sample data is separate and remains available without signing in.
+
+   If Firestore is unavailable after sign-in, seller changes are saved in browser storage for that Firebase UID and retried on reconnect or the next sign-in. This fallback is specific to that browser/device, is not encrypted, and does not sync across devices until Firestore is available.
 4. Add `GEMINI_API_KEY` as a server-side environment variable in Netlify for deployment; set it in local `.env` only for local development. The backend also needs `VITE_FIREBASE_API_KEY` to verify sign-in tokens. `VITE_FIREBASE_MEASUREMENT_ID` is optional and enables Firebase Analytics in supported browsers. Restart the dev server after changing `.env`, then use the Login page’s Google or email sign-in to verify authentication and Firestore sync.
 
 Firebase Spark includes limited no-cost usage (currently, Firestore has 1 GiB storage, 50,000 document reads/day, 20,000 writes/day, 20,000 deletes/day, and 10 GiB outbound transfer/month). Quotas are shared at project level and may change; check the [official Firebase pricing page](https://firebase.google.com/pricing). Gemini API and Netlify function usage have separate quotas and terms; Firebase Spark does not make those services free.

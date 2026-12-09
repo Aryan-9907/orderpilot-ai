@@ -37,6 +37,17 @@ const VIEW_META = {
   assistant: ['AI Assistant', 'Ask Gemini about your store and inspect agent activity'],
 };
 
+function getSyncStatusTone(status) {
+  if (status === 'Firebase Synced') return 'ok';
+  if (status === 'Save Failed') return 'bad';
+  if (
+    ['Demo Mode', 'Saving...', 'Syncing Firestore...', 'Saving local changes...'].includes(status)
+  ) {
+    return 'info';
+  }
+  return 'warn';
+}
+
 function AppShell() {
   const {
     route,
@@ -48,6 +59,7 @@ function AppShell() {
     toast,
   } = useStore();
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const syncStatusTone = getSyncStatusTone(syncStatus);
   useEffect(() => {
     if (route === 'workspace') {
       window.scrollTo(0, 0);
@@ -118,7 +130,7 @@ function AppShell() {
             </h1>
             <div className="top-actions">
               <span className="bd info">{storeData.settings.storeName}</span>
-              <span className="bd ok">{syncStatus}</span>
+              <span className={`bd ${syncStatusTone}`}>{syncStatus}</span>
             </div>
           </div>
 

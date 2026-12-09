@@ -9,6 +9,7 @@ import {
   INITIAL_PRODUCTS,
   INITIAL_WHATSAPP_ALERTS,
 } from '../data/demoSeed';
+import { readSellerCache, writeSellerCache } from '../services/sellerStorage';
 
 const StoreContext = createContext(null);
 const DEMO_STORAGE_KEY = 'orderpilot_demo_store_v1';
@@ -56,6 +57,18 @@ function buildInitialState() {
         timestamp: new Date(Date.now() - 86400000).toISOString(),
       },
     ],
+  };
+}
+
+function normalizeSellerData(data = {}) {
+  return {
+    settings: { ...DEFAULT_STORE_SETTINGS, ...(data.settings || {}) },
+    products: Array.isArray(data.products) ? data.products : [],
+    orders: Array.isArray(data.orders) ? data.orders : [],
+    conversations: Array.isArray(data.conversations) ? data.conversations : [],
+    whatsappAlerts: Array.isArray(data.whatsappAlerts) ? data.whatsappAlerts : [],
+    agentLogs: Array.isArray(data.agentLogs) ? data.agentLogs : [],
+    unmetRequests: Array.isArray(data.unmetRequests) ? data.unmetRequests : [],
   };
 }
 
@@ -132,6 +145,8 @@ export function StoreProvider({ children }) {
   const [toast, setToast] = useState(null);
   const toastTimerRef = useRef(null);
   const firebaseApiRef = useRef(null);
+  const sellerWriteQueueRef = useRef(Promise.resolve());
+  const sellerWriteSequenceRef = useRef(0);
 
   const showToast = useCallback((message, actionLabel = '', onAction = null) => {
     if (toastTimerRef.current) {
@@ -205,34 +220,48 @@ export function StoreProvider({ children }) {
           if (!active) return;
           setUser(firebaseUser);
           if (firebaseUser) {
+            const cachedSeller = readSellerCache(firebaseUser.uid);
             try {
               setSyncStatus('Syncing Firestore...');
               const sellerRef = api.doc(api.db, 'sellers', firebaseUser.uid);
               const snap = await api.getDoc(sellerRef);
               if (!active) return;
-              if (snap.exists()) {
-                const remoteData = snap.data();
-                setStoreData({
-                  settings: { ...DEFAULT_STORE_SETTINGS, ...(remoteData.settings || {}) },
-                  products: remoteData.products || [],
-                  orders: remoteData.orders || [],
-                  conversations: remoteData.conversations || [],
-                  whatsappAlerts: remoteData.whatsappAlerts || [],
-                  agentLogs: remoteData.agentLogs || [],
-                  unmetRequests: remoteData.unmetRequests || [],
-                });
+
+              if (cachedSeller?.pendingSync || (!snap.exists() && cachedSeller)) {
+                setStoreData(cachedSeller.data);
+                setMode('seller');
+                setSyncStatus('Saving local changes...');
+                await api.setDoc(sellerRef, cachedSeller.data, { merge: true });
+                if (!active) return;
+                writeSellerCache(firebaseUser.uid, cachedSeller.data, false);
+              } else if (snap.exists()) {
+                const remoteData = normalizeSellerData(snap.data());
+                setStoreData(remoteData);
+                writeSellerCache(firebaseUser.uid, remoteData, false);
               } else {
                 const emptyStore = createEmptySellerState(firebaseUser.displayName);
+                setStoreData(emptyStore);
+                setMode('seller');
+                writeSellerCache(firebaseUser.uid, emptyStore, true);
                 await api.setDoc(sellerRef, emptyStore);
                 if (!active) return;
-                setStoreData(emptyStore);
+                writeSellerCache(firebaseUser.uid, emptyStore, false);
               }
               setMode('seller');
               setSyncStatus('Firebase Synced');
-            } catch (err) {
+            } catch {
               if (active) {
-                setAuthError(err?.message || 'Could not sync Firestore data.');
-                setSyncStatus('Sync Warning');
+                const fallbackData =
+                  cachedSeller?.data || createEmptySellerState(firebaseUser.displayName);
+                const savedLocally = writeSellerCache(firebaseUser.uid, fallbackData, true);
+                setStoreData(fallbackData);
+                setMode('seller');
+                setAuthError(
+                  savedLocally
+                    ? 'Firestore is unavailable. Your seller data is saved in this browser only.'
+                    : 'Firestore and browser storage are unavailable. Changes may not survive a refresh.'
+                );
+                setSyncStatus(savedLocally ? 'Saved Locally' : 'Save Failed');
               }
             }
           } else {
@@ -258,19 +287,50 @@ export function StoreProvider({ children }) {
 
   const persistSellerData = useCallback(
     async (nextData) => {
+      const uid = user?.uid;
+      if (mode !== 'seller' || !uid) return;
+
+      const savedLocally = writeSellerCache(uid, nextData, true);
       const api = firebaseApiRef.current;
-      if (mode === 'seller' && user && api?.db) {
-        try {
-          setSyncStatus('Saving...');
-          await api.setDoc(api.doc(api.db, 'sellers', user.uid), nextData, { merge: true });
-          setSyncStatus('Firebase Synced');
-        } catch {
-          setSyncStatus('Offline / Retry');
-        }
+      if (!api?.db) {
+        setSyncStatus(savedLocally ? 'Saved Locally' : 'Save Failed');
+        return;
       }
+
+      const sequence = ++sellerWriteSequenceRef.current;
+      setSyncStatus('Saving...');
+      const write = sellerWriteQueueRef.current
+        .catch(() => {})
+        .then(() => api.setDoc(api.doc(api.db, 'sellers', uid), nextData, { merge: true }))
+        .then(() => {
+          if (sequence !== sellerWriteSequenceRef.current) return;
+          writeSellerCache(uid, nextData, false);
+          setSyncStatus('Firebase Synced');
+        })
+        .catch(() => {
+          if (sequence === sellerWriteSequenceRef.current) {
+            setSyncStatus(savedLocally ? 'Saved Locally' : 'Save Failed');
+          }
+        });
+      sellerWriteQueueRef.current = write;
+      await write;
     },
     [mode, user]
   );
+
+  useEffect(() => {
+    if (mode !== 'seller' || !user?.uid || typeof window === 'undefined') return undefined;
+
+    const retryPendingSync = () => {
+      const cachedSeller = readSellerCache(user.uid);
+      if (cachedSeller?.pendingSync) {
+        void persistSellerData(cachedSeller.data);
+      }
+    };
+
+    window.addEventListener('online', retryPendingSync);
+    return () => window.removeEventListener('online', retryPendingSync);
+  }, [mode, persistSellerData, user?.uid]);
 
   const updateStore = useCallback(
     (updater) => {
