@@ -16,10 +16,13 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
+  "overrides": {
+    "@grpc/grpc-js": "1.14.7"
+  },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
     "@vitejs/plugin-react": "^4.3.4",
     "tailwindcss": "^4.1.0",
-    "vitest": "^3.1.0"
+    "vitest": "^4.1.12"
   }
 }
