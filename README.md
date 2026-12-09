@@ -28,9 +28,8 @@ Never paste API keys into source files, commits, or chat. If a key has been shar
 3. Create one Cloud Firestore database (the Spark free quota applies to one database per project), then deploy the included owner-only rules:
 
    ```bash
-   firebase login
-   firebase use --add
-   firebase deploy --only firestore:rules
+   npx --yes firebase-tools login
+   npx --yes firebase-tools deploy --only firestore:rules
    ```
 
    The rules allow each signed-in seller to read and write only `sellers/{their-auth-uid}`. New accounts start empty; create products and campaigns yourself. Demo sample data is separate and remains available without signing in.
