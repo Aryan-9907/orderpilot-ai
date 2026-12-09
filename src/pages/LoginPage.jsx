@@ -1,15 +1,25 @@
-import { AlertCircle, ArrowLeft, CheckCircle2, LogIn, Play, Shield } from 'lucide-react';
+import { useState } from 'react';
+import { AlertCircle, ArrowLeft, CheckCircle2, LogIn, Mail, Play, Shield } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export default function LoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [createAccount, setCreateAccount] = useState(false);
   const {
     loginWithGoogle,
+    loginWithEmail,
     authError,
     authLoading,
     isFirebaseConfigured,
     enterDemoMode,
     setRoute,
   } = useStore();
+
+  const submitEmail = async (event) => {
+    event.preventDefault();
+    await loginWithEmail(email.trim(), password, createAccount);
+  };
 
   return (
     <main className="ws-main" style={{ display: 'grid', placeItems: 'center', minHeight: 'calc(100vh - 68px)', paddingTop: 32 }}>
@@ -44,8 +54,8 @@ export default function LoginPage() {
         </div>
 
         <p style={{ color: 'var(--mute)', fontSize: 14.5, margin: '8px 0 18px' }}>
-          Connect your Google account via Firebase Authentication to save your own products,
-          orders, customer conversations, and discount rules in Cloud Firestore.
+          Sign in with Google or email to save your own products, orders, customer conversations,
+          and discount rules in Cloud Firestore.
         </p>
 
         <div
@@ -62,7 +72,7 @@ export default function LoginPage() {
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Shield className="i" style={{ color: 'var(--acc)' }} aria-hidden="true" />
-            <span>Each Google account gets an isolated seller store in Firestore.</span>
+            <span>Each signed-in account gets an isolated seller store in Firestore.</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <CheckCircle2 className="i" style={{ color: 'var(--ok)' }} aria-hidden="true" />
@@ -90,8 +100,8 @@ export default function LoginPage() {
             <div>
               <b>Firebase config not detected in .env yet</b>
               <p style={{ margin: '4px 0 0', color: 'var(--text)', opacity: 0.85 }}>
-                Add your <code>VITE_FIREBASE_*</code> variables to enable Google Login, or explore
-                the complete pre-filled store right now in Demo Mode.
+                Add your <code>VITE_FIREBASE_*</code> variables to enable Google and email sign-in,
+                or explore the complete pre-filled store right now in Demo Mode.
               </p>
             </div>
           </div>
@@ -114,10 +124,55 @@ export default function LoginPage() {
           </div>
         )}
 
-        <div style={{ marginTop: 20, display: 'grid', gap: 10 }}>
+        <form onSubmit={submitEmail} style={{ marginTop: 20, display: 'grid', gap: 10 }}>
+          <label htmlFor="seller-email" className="ws-label">Email</label>
+          <input
+            id="seller-email"
+            className="ws-input"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            disabled={!isFirebaseConfigured || authLoading}
+          />
+          <label htmlFor="seller-password" className="ws-label">Password</label>
+          <input
+            id="seller-password"
+            className="ws-input"
+            type="password"
+            autoComplete={createAccount ? 'new-password' : 'current-password'}
+            minLength={6}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            disabled={!isFirebaseConfigured || authLoading}
+          />
+          <button
+            type="submit"
+            disabled={!isFirebaseConfigured || authLoading}
+            className="btn p"
+            style={{ width: '100%' }}
+          >
+            <Mail className="i" aria-hidden="true" />
+            {createAccount ? 'Create account with email' : 'Continue with email'}
+          </button>
+          <p style={{ margin: 0, textAlign: 'center', color: 'var(--mute)', fontSize: 13 }}>
+            {createAccount ? 'Already have an account?' : 'New to OrderPilot?'}{' '}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => setCreateAccount((value) => !value)}
+            >
+              {createAccount ? 'Sign in' : 'Create an account'}
+            </button>
+          </p>
+        </form>
+
+        <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
           <button
             type="button"
-            disabled={authLoading}
+            disabled={!isFirebaseConfigured || authLoading}
             onClick={loginWithGoogle}
             className="btn p"
             style={{ width: '100%' }}

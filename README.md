@@ -24,7 +24,7 @@ Never paste API keys into source files, commits, or chat. If a key has been shar
 ## Firebase Setup
 
 1. Create a Firebase project on the **Spark (no-cost) plan** and register a Web App. A billing account is not needed for Spark. Copy the Web App configuration into a local `.env` using the `VITE_FIREBASE_*` names from `.env.example`.
-2. In Firebase Authentication, enable Google as a sign-in provider and add `localhost` plus the deployed website domain to Authorized domains.
+2. In Firebase Authentication, enable Google and Email/Password as sign-in providers and add `localhost` plus the deployed website domain to Authorized domains. The Login page supports Google sign-in and email sign-in/account creation.
 3. Create one Cloud Firestore database (the Spark free quota applies to one database per project), then deploy the included owner-only rules:
 
    ```bash
@@ -34,7 +34,7 @@ Never paste API keys into source files, commits, or chat. If a key has been shar
    ```
 
    The rules allow each signed-in seller to read and write only `sellers/{their-auth-uid}`. New accounts start empty; create products and campaigns yourself. Demo sample data is separate and remains available without signing in.
-4. Add `GEMINI_API_KEY` as a server-side environment variable in Netlify for deployment; set it in local `.env` only for local development. The backend also needs `VITE_FIREBASE_API_KEY` to verify sign-in tokens. Restart the dev server after changing `.env`, then use the Login page’s Google button to verify sign-in and Firestore sync.
+4. Add `GEMINI_API_KEY` as a server-side environment variable in Netlify for deployment; set it in local `.env` only for local development. The backend also needs `VITE_FIREBASE_API_KEY` to verify sign-in tokens. `VITE_FIREBASE_MEASUREMENT_ID` is optional and enables Firebase Analytics in supported browsers. Restart the dev server after changing `.env`, then use the Login page’s Google or email sign-in to verify authentication and Firestore sync.
 
 Firebase Spark includes limited no-cost usage (currently, Firestore has 1 GiB storage, 50,000 document reads/day, 20,000 writes/day, 20,000 deletes/day, and 10 GiB outbound transfer/month). Quotas are shared at project level and may change; check the [official Firebase pricing page](https://firebase.google.com/pricing). Gemini API and Netlify function usage have separate quotas and terms; Firebase Spark does not make those services free.
 

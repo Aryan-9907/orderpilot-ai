@@ -342,6 +342,47 @@ export function StoreProvider({ children }) {
     }
   }, [setActiveTab]);
 
+  const loginWithEmail = useCallback(
+    async (email, password, createAccount = false) => {
+      setAuthError('');
+      const api = firebaseApiRef.current;
+      if (!isFirebaseConfigured || !api?.auth) {
+        setAuthError(
+          'Firebase keys are not configured yet in .env. Add VITE_FIREBASE_* keys before using email sign-in.'
+        );
+        return false;
+      }
+
+      try {
+        if (createAccount) {
+          await api.createUserWithEmailAndPassword(api.auth, email, password);
+        } else {
+          await api.signInWithEmailAndPassword(api.auth, email, password);
+        }
+        setActiveTab('overview');
+        setRoute('workspace');
+        return true;
+      } catch (error) {
+        const messages = {
+          'auth/email-already-in-use': 'An account already uses this email. Choose Sign in instead.',
+          'auth/invalid-credential': 'The email or password is incorrect.',
+          'auth/invalid-login-credentials': 'The email or password is incorrect.',
+          'auth/invalid-email': 'Enter a valid email address.',
+          'auth/operation-not-allowed':
+            'Email and password sign-in is disabled in Firebase Authentication.',
+          'auth/user-not-found': 'The email or password is incorrect.',
+          'auth/wrong-password': 'The email or password is incorrect.',
+          'auth/weak-password': 'Choose a password with at least 6 characters.',
+        };
+        setAuthError(
+          messages[error?.code] || error?.message || 'Email sign-in could not be completed.'
+        );
+        return false;
+      }
+    },
+    [setActiveTab]
+  );
+
   const logout = useCallback(async () => {
     const api = firebaseApiRef.current;
     if (api?.auth && user) {
@@ -385,6 +426,7 @@ export function StoreProvider({ children }) {
         enterDemoMode,
         resetDemoData,
         loginWithGoogle,
+        loginWithEmail,
         logout,
         isAgentThinking,
         setIsAgentThinking,
