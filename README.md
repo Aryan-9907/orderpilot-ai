@@ -1,6 +1,6 @@
 # OrderPilot AI 🛍️🤖
 
-**Autonomous AI Sales Operator for Instagram Clothing Sellers**
+**Autonomous AI Sales Assistant for Instagram and WhatsApp Sellers**
 
 Built for **PromptWars RU · Challenge 1: Autonomous Systems**
 
@@ -14,9 +14,9 @@ Built for **PromptWars RU · Challenge 1: Autonomous Systems**
 
 ## About This Project
 
-**OrderPilot AI** helps small Instagram clothing sellers manage the path from a customer’s question to an order. It can check a seller’s catalogue and inventory, apply the seller’s discount rules, create or update orders, and hand conversations to a person when needed.
+**OrderPilot AI** is designed for small businesses selling through Instagram and WhatsApp conversations, across product categories. It helps manage the path from a customer's question to an order: check a catalogue and stock, apply seller-defined pricing rules, create or update an order, and hand a conversation to a person when needed.
 
-The project addresses the PromptWars RU **Autonomous Systems** challenge: build an AI system that completes multi-step tasks, makes decisions, interacts with tools, and adapts to changing information. Gemini chooses and sequences actions; application tools enforce stock, order, and pricing rules before changes are applied. Sellers can review conversations and take over at any time.
+The current prototype uses a simulated customer inbox and mock WhatsApp alerts; direct Instagram Messaging and WhatsApp Business API connections are not implemented yet. The project addresses the PromptWars RU **Challenge 1: Autonomous Systems** problem statement: build an AI system that completes multi-step tasks, makes decisions, interacts with tools, and adapts to changing information. Gemini chooses and sequences actions; application tools enforce stock, order, and pricing rules before changes are applied. Sellers can review conversations and take over at any time.
 
 The app is built with React and Vite, Firebase Authentication and Realtime Database, Gemini, and Netlify Functions.
 
@@ -41,18 +41,46 @@ The app is built with React and Vite, Firebase Authentication and Realtime Datab
 
 ---
 
-## 🏆 PromptWars RU · Challenge 1
+## The Problem
 
-### Build an AI Agent That Gets Things Done
+Small sellers often manage product questions, availability checks, bargaining, delivery details, and order capture through chats. Doing each step manually can make quick, consistent replies difficult while keeping stock and prices accurate across conversations.
 
-OrderPilot demonstrates an autonomous workflow for a clothing-store customer request:
+### Problem evidence
+
+These published figures show broad demand for messaging-based business interactions. They are market context, **not measurements of OrderPilot's impact**:
+
+- A 2026 global survey reports **73.3%** of consumers prefer messaging to communicate with businesses, and **72.4%** say they are more likely to purchase from a brand that offers messaging. It surveyed **11,056 adults across 22 markets**; the research was commissioned by Meta and conducted by Kantar. [Report and methodology](https://whatsappbusiness.com/resources/resource-library/state-of-business-messaging/)
+- A 2024 Meta/Bain report estimates **65 million+ small businesses** and about **5 million online SMB sellers** in India, indicating a large opportunity to make digital selling more accessible. [Report PDF](https://about.fb.com/wp-content/uploads/2024/05/Win-With-Conversations-Report_2024.pdf)
+
+These findings are self-reported or market estimates; they do not establish that AI or messaging alone increases sales.
+
+## The Solution
+
+Built for the PromptWars RU **Challenge 1: Build an AI Agent That Gets Things Done**, OrderPilot demonstrates this multi-step seller workflow:
 
 1. Read the customer message and current seller data.
-2. Decide which catalogue, stock, discount, and order tools are needed.
+2. Decide which catalogue, stock, discount, or order tools are needed.
 3. Use tool results to answer, offer an allowed price, create or update an order, or escalate to the seller.
-4. Save the resulting workspace changes and show the action history to the seller.
+4. Save workspace changes and show the action history to the seller.
 
-The model handles language and next-step decisions. Deterministic application code checks business rules and performs the operations, so critical stock and pricing decisions do not rely on generated text alone.
+Gemini handles language and next-step decisions. Deterministic application tools validate stock, order transitions, and price floors before applying operations. The seller can take over at any time.
+
+## Problems Addressed and Prototype Evidence
+
+| Seller problem | OrderPilot behavior | Evidence in this project |
+| --- | --- | --- |
+| Repeatedly checking products and variant availability | Catalogue and inventory tools search the seller workspace | Catalogue and agent-tool tests |
+| Risk of quoting an unauthorized discount | Policy tools enforce campaign rules and product price floors | Policy and agent-tool tests |
+| Converting a conversation into an order | Order tools validate details, transitions, and stock changes | Order-workflow tests |
+| Losing track of agent actions | Tool activity and order-linked chats are shown in the workspace | Inbox prototype and agent-tool tests |
+| Exceptions need a person | Seller takeover and agent escalation are supported | Inbox workflow |
+| Gemini or network failure interrupts chat | Seller cache plus local policy-based customer-agent fallback | Seller-cache and local-agent tests |
+
+### Measured results
+
+- **60 automated tests pass across 9 test files** (`npm test`).
+- **Production build succeeds** (`npm run build`).
+- Business outcomes such as response-time reduction, conversion lift, revenue, and customer satisfaction have **not been measured**. They require live channel integration and evaluation with real sellers.
 
 ---
 
